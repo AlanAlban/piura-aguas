@@ -3,7 +3,8 @@
 name: vigia
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    # fuera de los minutos en punto, cuando GitHub retrasa o descarta más tareas
+    - cron: '3-58/5 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
