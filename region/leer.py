@@ -109,6 +109,9 @@ def riesgo(E, G, reg):
         m = (w @ np.nan_to_num(A)) / np.maximum(W, 1e-12)
         c = np.minimum(1, W * 13 ** 2)
         s = np.where(W > 0, c * m + (1 - c) * s, s)
+    # seguro: con numpy 2.2 sobre Python 3.14 las cuentas salieron mal (lluvias negativas). Si pasa algo así, no se publica
+    if not (np.isfinite(s).all() and s.min() >= 0 and s.max() <= 250) or abs(suma(s, 24)[7, 100] - sum(s[7, 77:101].tolist())) > 1e-6:
+        sys.exit('cálculo inválido: no se publica')
     r = np.max([suma(s, d) / t for d, t in UMB.items()], 0)
     prev = np.concatenate([np.zeros((len(s), 1)), suma(s, 120)[:, :-1]], 1)
     r = r * (1 + .5 * np.minimum(1, prev / 120))
