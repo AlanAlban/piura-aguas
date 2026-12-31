@@ -36,7 +36,8 @@ jobs:
       - id: turno
         name: Leer y publicar
         env:
-          MIN: 330
+          # tras subir un cambio el primer turno es corto, para comprobar enseguida que lanza el siguiente
+          MIN: ${{ github.event_name == 'push' && 10 || 330 }}
           REMOTO: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
         run: bash vigia/turno.sh
       - name: Lanzar el turno siguiente
