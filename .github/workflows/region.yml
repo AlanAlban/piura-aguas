@@ -1,0 +1,42 @@
+# Calcula cada media hora el riesgo de quebradas de toda la región y junta titulares. Deja vivo.json en la rama "region".
+# Es independiente de "vigia" (el lector del radar). Cada corrida dura menos de un minuto.
+# Para apagarlo: pestaña Actions > region > "···" > Disable workflow. Se detiene solo en la fecha FIN.
+name: region
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['region/leer.py', 'region/region.json', '.github/workflows/region.yml']
+  schedule:
+    - cron: '11,41 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: region
+env:
+  FIN: '2027-01-08T00:00:00-05:00'
+jobs:
+  calcular:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - id: fecha
+        run: '[ "$(date +%s)" -lt "$(date -d "$FIN" +%s)" ] && echo sigue=si >> "$GITHUB_OUTPUT" || echo "Llegó la fecha de término"'
+      - if: steps.fecha.outputs.sigue == 'si'
+        uses: actions/checkout@v4
+        with: { sparse-checkout: region, persist-credentials: false }
+      - if: steps.fecha.outputs.sigue == 'si'
+        name: Calcular y publicar
+        env:
+          REMOTO: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+        run: |
+          python3 -c 'import numpy' 2> /dev/null || pip install -q numpy==2.2.6
+          mkdir sal && cd sal && git init -q -b region
+          git config user.name region; git config user.email region@users.noreply.github.com
+          git remote add o "$REMOTO"
+          if git fetch -q --depth 1 o region 2> /dev/null; then for f in vivo.json lluvia.json; do git show FETCH_HEAD:$f > $f 2> /dev/null || rm -f $f; done; fi
+          python3 ../region/leer.py ../region .
+          # una sola confirmación, sin historial
+          git add ./*.json
+          c=$(git commit-tree "$(git write-tree)" -m region)
+          for i in 1 2 3; do git push -q -f o "$c":refs/heads/region && exit 0; sleep $((i * 5)); done; exit 1

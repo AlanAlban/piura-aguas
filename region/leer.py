@@ -1,0 +1,170 @@
+"""Calcula el riesgo de quebradas de toda la región Piura y junta titulares recientes. Escribe vivo.json y lluvia.json.
+
+Uso: python leer.py <carpeta con region.json> <carpeta de trabajo (con los archivos anteriores, si hay)>
+Solo usa numpy y la biblioteca estándar. Si una fuente falla, sigue con las demás y lo anota en "f".
+"""
+import datetime as dt, email.utils, html, json, pathlib, re, sys, time, urllib.request
+import numpy as np
+
+AQUI, SAL = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+UA = {'User-Agent': 'Mozilla/5.0 (compatible; piura-aguas/1.0)'}
+LA, LO = np.round(np.arange(-4.1, -6.4, -.2), 1), np.round(np.arange(-81.2, -79.1, .2), 1)
+# lluvia (mm) que suele bastar para mover una quebrada según cuánto dura: Caine, 1980
+UMB = {1: 14.8, 3: 28.9, 6: 44.2, 24: 103.}
+CORTES = (.4, .7, 1.)
+ahora = time.time()
+H = int(ahora // 3600)
+
+
+def baja(u, t=40):
+    return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=t).read()
+
+
+def lee(n):
+    try:
+        return json.loads((SAL / n).read_text(encoding='utf-8'))
+    except Exception:
+        return None
+
+
+def pronostico(pts, ant):
+    """Lluvia horaria de Open-Meteo en la rejilla, 5 días atrás y 3 adelante. Reusa la anterior si es reciente o si falla."""
+    if ant and ahora - ant['t'] < 50 * 60 and ant['k'] == pts:
+        return ant, None
+    try:
+        P = []
+        for i in range(0, len(pts), 40):
+            q = pts[i:i + 40]
+            r = json.loads(baja('https://api.open-meteo.com/v1/forecast?latitude=' + ','.join(str(LA[a]) for a, _ in q) + '&longitude=' + ','.join(str(LO[b]) for _, b in q)
+                                + '&hourly=precipitation&past_days=5&forecast_days=3&timezone=GMT', 60))
+            r = r if isinstance(r, list) else [r]
+            h0 = int(dt.datetime.fromisoformat(r[0]['hourly']['time'][0] + '+00:00').timestamp() // 3600)
+            P += [[round(v or 0, 1) for v in x['hourly']['precipitation']] for x in r]
+            time.sleep(1)
+        return {'t': int(ahora), 'h0': h0, 'k': pts, 'p': P}, None
+    except Exception as e:
+        return ant if ant and ant['k'] == pts and ahora - ant['t'] < 30 * 3600 else None, f'{type(e).__name__} {getattr(e, "code", "")}'.strip()
+
+
+def pluviometros():
+    """Pluviómetros del Senamhi que republica el Observatorio Río Piura: (lat, lon, {hora: mm})."""
+    d = json.loads(baja('https://observatoriopiura.org/data/latest.json'))
+    G = []
+    for r in d.get('rain_now', []):
+        s = {}
+        for t, v in r.get('series_24h') or []:
+            if isinstance(v, (int, float)) and 0 <= v <= 250:
+                s[int(dt.datetime.fromisoformat(t + ':00-05:00').timestamp() // 3600)] = v
+        if s and isinstance(r.get('lat'), (int, float)):
+            G.append((r['lat'], r['lon'], s))
+    return G
+
+
+def suma(s, d):
+    c = np.concatenate([np.zeros((len(s), 1)), np.cumsum(s, 1)], 1)
+    i = np.arange(1, s.shape[1] + 1)
+    return c[:, i] - c[:, np.maximum(0, i - d)]
+
+
+def riesgo(E, G, reg):
+    """Índice de lluvia por quebrada (1 = umbral) y niveles 0 a 3 para ahora, próximas 24 h y las 24 siguientes."""
+    x, y = E[:, 5] / 100, E[:, 6] / 100
+    h0, n = H - 120, 120 + 49
+    O = np.zeros((len(LA), len(LO), n))
+    if G:
+        for (a, b), p in zip(G['k'], G['p']):
+            p = np.array(p)
+            i = np.arange(n) + h0 - G['h0']
+            k = (i >= 0) & (i < len(p))
+            O[a, b, k] = p[i[k]]
+    i = np.clip(((LA[0] - y) / .2).astype(int), 0, len(LA) - 2)
+    j = np.clip(((x - LO[0]) / .2).astype(int), 0, len(LO) - 2)
+    u, v = np.clip((LA[0] - y) / .2 - i, 0, 1)[:, None], np.clip((x - LO[0]) / .2 - j, 0, 1)[:, None]
+    s = (1 - u) * ((1 - v) * O[i, j] + v * O[i, j + 1]) + u * ((1 - v) * O[i + 1, j] + v * O[i + 1, j + 1])
+    if reg:  # donde hay pluviómetro a menos de 25 km pesa más lo medido que lo calculado
+        A = np.full((len(reg), n), np.nan)
+        for q, (_, _, z) in enumerate(reg):
+            for h, mm in z.items():
+                if 0 <= h - h0 < n:
+                    A[q, h - h0] = mm
+        ok = ~np.isnan(A)
+        d = np.hypot(y[:, None] - np.array([g[0] for g in reg]), x[:, None] - np.array([g[1] for g in reg])) * 111
+        w = np.where(d < 25, 1 / (d + 3) ** 2, 0)
+        W = w @ ok
+        m = (w @ np.nan_to_num(A)) / np.maximum(W, 1e-12)
+        c = np.minimum(1, W * 13 ** 2)
+        s = np.where(W > 0, c * m + (1 - c) * s, s)
+    r = np.max([suma(s, d) / t for d, t in UMB.items()], 0)
+    prev = np.concatenate([np.zeros((len(s), 1)), suma(s, 120)[:, :-1]], 1)
+    r = r * (1 + .5 * np.minimum(1, prev / 120))
+    k = 120  # hora en curso
+    niv = lambda a: ''.join(map(str, np.digitize(a, CORTES)))
+    return {'n0': niv(r[:, k - 3:k + 1].max(1)), 'n1': niv(r[:, k + 1:k + 25].max(1)), 'n2': niv(r[:, k + 25:k + 49].max(1)),
+            'm0': np.rint(s[:, k - 24:k].sum(1)).astype(int).tolist(), 'm1': np.rint(s[:, k:k + 24].sum(1)).astype(int).tolist()}
+
+
+DONDE = r'piura|talara|sullana|paita|sechura|morrop|chulucanas|ayabaca|huancabamba|tambo ?grande|m[aá]ncora|catacaos|huarmaca|canchaque|lancones|suyo|las lomas|pari[ñn]as|fr[ií]as|los [oó]rganos|el alto|curumuy|cura mori|sapillica|paimas|r[ií]o seco|quiroz|macar[aá]|bajo piura'
+QUE = r'puente|carretera|panamericana|\bv[ií]as?\b|huaico|quebrada|desbord|aislad|derrumb|deslizam|socav|colaps|bloquea|interrump|tr[aá]nsito|evacu|inunda|arrastr'
+NO = r'2017|1983|f[uú]tbol|bono|pron[oó]stico del clima'
+
+
+def titulares():
+    V, malas = [], []
+    F = [('El Tiempo', 'https://eltiempo.pe/news.xml'), ('RPP', 'https://rpp.pe/rss'), ('Infobae', 'https://www.infobae.com/arc/outboundfeeds/news-sitemap/category/peru/?outputType=xml')]
+    for n, u in F:
+        try:
+            s = baja(u).decode('utf-8', 'ignore')
+            for m in re.findall(r'<(?:url|item)>(.*?)</(?:url|item)>', s, re.S):
+                g = lambda p: (re.search(p, m, re.S) or [None, ''])[1].strip()
+                limpio = lambda z: re.sub(r'\s+', ' ', re.sub('<[^>]+>', '', html.unescape(z.replace('<![CDATA[', '').replace(']]>', '')))).strip()
+                t = limpio(g(r'<(?:news:)?title>(.*?)</'))
+                l = limpio(g(r'<(?:loc|link)>(.*?)</'))
+                f = g(r'<(?:news:publication_date|pubDate)>(.*?)</')
+                try:
+                    f = dt.datetime.fromisoformat(f.replace('Z', '+00:00')).timestamp()
+                except ValueError:
+                    f = email.utils.parsedate_to_datetime(f).timestamp()
+                b = t.lower()
+                if ahora - 48 * 3600 < f < ahora + 3600 and l.startswith('https://') and re.search(DONDE, b) and re.search(QUE, b) and not re.search(NO, b):
+                    V.append([int(f), t[:160], l[:400], n])
+        except Exception as e:
+            malas.append(f'{n}: {type(e).__name__}')
+    V.sort(reverse=True)
+    return V[:14], malas
+
+
+def main():
+    R = json.loads((AQUI / 'region.json').read_text(encoding='utf-8'))
+    E = np.array(R['e'], float).reshape(-1, 12)
+    x, y = E[:, 5] / 100, E[:, 6] / 100
+    i, j = np.clip(((LA[0] - y) / .2).astype(int), 0, len(LA) - 2), np.clip(((x - LO[0]) / .2).astype(int), 0, len(LO) - 2)
+    pts = sorted({(int(a + p), int(b + q)) for a, b in zip(i, j) for p in (0, 1) for q in (0, 1)})
+    pts = [list(p) for p in pts]
+    f = {}
+    G, e = pronostico(pts, lee('lluvia.json'))
+    if e:
+        f['om'] = e
+    try:
+        reg = pluviometros()
+    except Exception as e:
+        reg = []
+        f['ob'] = type(e).__name__
+    V, malas = titulares()
+    if malas:
+        f['tit'] = malas
+    ant = lee('vivo.json')
+    if len(malas) == 3 and ant:
+        V = ant.get('tit', [])
+    if not G and not reg:
+        print('sin lluvia de ninguna fuente:', f)
+        sys.exit(3)
+    o = {'t': int(ahora), 'v': R['id'], 'tl': G and G['t'], 'pl': len(reg), 'f': f, 'tit': V, **riesgo(E, G, reg)}
+    if G:
+        (SAL / 'lluvia.json').write_text(json.dumps(G, separators=(',', ':')))
+    (SAL / 'vivo.json').write_text(json.dumps(o, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    c = lambda s: [s.count(str(k)) for k in range(4)]
+    print(len(pts), 'puntos,', len(reg), 'pluviómetros,', len(V), 'titulares; niveles ahora', c(o['n0']), '24 h', c(o['n1']), '48 h', c(o['n2']), f)
+
+
+if __name__ == '__main__':
+    main()
