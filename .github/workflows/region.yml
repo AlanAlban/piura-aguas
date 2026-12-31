@@ -1,5 +1,6 @@
-# Calcula cada media hora el riesgo de quebradas de toda la región y junta titulares. Deja vivo.json en la rama "region".
-# Es independiente de "vigia" (el lector del radar). Cada corrida suele durar menos de un minuto; si la fuente de lluvia está lenta, unos cinco.
+# Calcula el riesgo de quebradas de toda la región y junta titulares. Deja vivo.json en la rama "region".
+# Lo lanza "vigia" cada 20 minutos. El horario de abajo es solo un respaldo: GitHub se salta muchas ejecuciones programadas.
+# Cada corrida suele durar menos de un minuto; si la fuente de lluvia está lenta, unos cinco.
 # Para apagarlo: pestaña Actions > region > "···" > Disable workflow. Se detiene solo en la fecha FIN.
 name: region
 on:

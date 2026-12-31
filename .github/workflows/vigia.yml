@@ -1,4 +1,5 @@
-# Lee el radar de la UDEP sin parar y deja las cifras en la rama "datos" (vivo.json).
+# Lee sin parar el radar de la UDEP (vivo.json) y el caudal oficial del COER y el PECHP (rio.json), y los deja en la rama "datos".
+# También lanza cada 20 minutos el cálculo regional (region.yml).
 # Cada turno dura unas 5 horas y media y al terminar lanza el siguiente, hasta la fecha FIN.
 # Para apagarlo: pestaña Actions > vigia > "···" > Disable workflow (se detiene en unos 2 minutos).
 # Para alargarlo o acortarlo: cambia FIN.
@@ -13,7 +14,7 @@ on:
     - cron: '23 * * * *'
 permissions:
   contents: write
-  actions: write # solo para lanzar el turno siguiente
+  actions: write # para lanzar el turno siguiente y el cálculo regional
 env:
   FIN: '2027-01-08T00:00:00-05:00'
   REPO: ${{ github.repository }}

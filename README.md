@@ -24,6 +24,19 @@ La inundación se calcula en el navegador con un modelo hidráulico 2D sobre una
 
 La ubicación se pide con permiso, se queda en el dispositivo y no se envía a ningún servidor.
 
+## Caudal en la ciudad
+
+El río se mide en dos puentes y no da lo mismo:
+
+- **COER y PECHP:** puente Sánchez Cerro y presa Los Ejidos. Con esta medida se declara la alerta.
+- **Senamhi:** puente Eguiguren, cada hora. En las 31 comparaciones de diciembre de 2026 con más de 600 m³/s marcó 12 % distinto en promedio, 29 veces por debajo.
+
+El COER y el PECHP no publican sus lecturas en un formato que se pueda leer solo. `vigia/rio.py` busca sus cifras en las notas de El Tiempo cada 4 minutos y en RPP e Infobae cada 12, y deja `rio.json` en la rama `datos`. Solo acepta una cifra si la nota la da con su hora y su lugar. Nadie tiene que escribirla en su teléfono.
+
+Entre una lectura oficial y la siguiente, la página lleva la lectura del Senamhi a la medida del COER. Probado dejando fuera cada día, se aparta 2 % en las primeras 4 horas, 3 % hasta las 12 y 5 % hasta las 26. La alerta es la más grave entre lo estimado ahora, lo último oficial (6 horas) y lo último del Senamhi.
+
+La copia de respaldo que va dentro de la página se renueva con `node src/copia.js` y después `python3 src/build.py`. Al publicar una versión nueva, las páginas abiertas se recargan solas (`version.json`).
+
 ## Clases de lluvia
 
 | Clase | mm por hora |
@@ -41,10 +54,10 @@ Los cierres están en `puentes.json`. Para cambiar uno, edita ese archivo en Git
 
 ## Qué se puede ajustar
 
-- El caudal que aguanta el cauce: 1 900, 2 170 o 3 000 m³/s, u otro valor por tramo
+- El caudal que aguanta el cauce: 1 900, 2 094 o 3 000 m³/s, u otro valor por tramo
 - Las seis entradas de agua de 2017, una por una
 - El caso central o el caso alto del pronóstico
-- La lluvia, el caudal y los desbordes que confirme una fuente oficial
+- La lluvia y los desbordes que confirme una fuente oficial
 - La rapidez con que drena el agua
 
 ## Qué tan bien acierta
@@ -76,7 +89,7 @@ Botón «Región» del mapa, o el enlace directo `#region`. Está en `region/` y
 
 - `region.js`: la vista. `region.json`: 4 930 puntos donde una quebrada cruza una vía o pasa junto a un poblado, con su cuenca (relieve Copernicus a 90 m), vías y pueblos.
 - `reportes.json`: cortes, puentes dañados, huaicos y quebradas activas publicados por la prensa, la Sutran, el MTC y el Senamhi, con fecha y fuente. **Se actualiza a mano**: edita el archivo y cambia `rev`. En `avi` va el aviso oficial que se muestra arriba (bórralo cuando termine). En `e`: 0 no pasar, 1 con restricción, 2 quebrada o huaico activo, 3 río desbordado.
-- `leer.py`: lo corre GitHub Actions (`region.yml`) cada media hora. Baja la lluvia una sola vez para todos, calcula el nivel de cada punto y junta titulares de El Tiempo, RPP e Infobae. Lo deja en la rama `region`. Se detiene el 8 de enero de 2027 (`FIN`). GitHub puede atrasar estas tareas; la página avisa si el cálculo tiene más de 3 horas.
+- `leer.py`: lo corre GitHub Actions (`region.yml`) cada 20 minutos, lanzado por `vigia`. Baja la lluvia una sola vez para todos, calcula el nivel de cada punto y junta titulares de El Tiempo, RPP e Infobae. Lo deja en la rama `region`. Se detiene el 8 de enero de 2027 (`FIN`). GitHub puede atrasar estas tareas; la página avisa si el cálculo tiene más de 3 horas.
 
 **Huaicos posibles.** El índice compara la lluvia en la cuenca con el umbral de Caine (1980): 14,8 mm en 1 h, 28,9 en 3 h, 44,2 en 6 h o 103 en 24 h, y sube hasta 50 % si llovió mucho los cinco días previos. Medio desde 0,4; alto desde 0,7; muy alto desde 1. Se probó con 17 activaciones reportadas en diciembre de 2026: 12 estaban en nivel alto o muy alto ese día, y el 28 % de los demás días sin reporte también. La prueba usa la lluvia que el modelo daba para ese mismo día, así que con pronóstico a 24 o 48 horas acertará menos. El tipo (huaico o crecida) sale de la razón de Melton y no se pudo comprobar.
 

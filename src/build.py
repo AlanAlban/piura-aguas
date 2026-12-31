@@ -5,4 +5,5 @@ h=r('index.src.html')
 for k,v in{'/*MLCSS*/':r('vendor/maplibre-gl.css'),'/*CSS*/':r('style.css'),'/*DATA*/':r('data.json').replace('</','<\\/'),'/*PUE*/':(s.parent/'puentes.json').read_text(encoding='utf-8').replace('</','<\\/'),'/*SNAP*/':r('snap.json').replace('</','<\\/'),'/*FC*/':r('fc.json'),'/*OBS*/':js(r('obs.js')),'/*ML*/':js(r('vendor/maplibre-gl.js')),'/*ENGINE*/':js(r('engine.js')),'/*GOES*/':js(r('goes.js')),'/*GLM*/':js(r('glm.js')),'/*WASM*/':base64.b64encode((s/'inun.wasm').read_bytes()).decode(),'/*UI*/':js(r('ui.js'))}.items():
     assert h.count(k)==1,k;h=h.replace(k,v)
 import hashlib;R=s.parent/'region';h=h.replace('/*RV*/',hashlib.sha1((R/'region.js').read_bytes()+(R/'region.json').read_bytes()).hexdigest()[:8])
+v=hashlib.sha1(h.encode()).hexdigest()[:8];assert h.count('/*VER*/')==1;h=h.replace('/*VER*/',v);(s.parent/'version.json').write_text('{"v":"%s"}\n'%v)
 (s.parent/'index.html').write_text(h,encoding='utf-8');print(len(h)//1024,'KB')

@@ -1,4 +1,5 @@
-"""Lee las cifras oficiales de caudal en la ciudad de Piura (COER y PECHP) y los avisos de evacuación, y escribe rio.json.
+"""Lee las cifras oficiales de caudal en la ciudad de Piura (COER y PECHP), los avisos de evacuación
+y los titulares sobre los puentes, y escribe rio.json.
 
 El COER y el PECHP miden en el puente Sánchez Cerro y la presa Los Ejidos, pero no publican sus lecturas en un
 formato que se pueda leer solo: salen en comunicados que la prensa copia con hora y lugar. Aquí se leen esas notas.
@@ -149,6 +150,12 @@ def evacua(titulo, pub, url, medio):
         return {'t': int(pub.timestamp() * 1000), 'h': t[:160], 'u': url, 'm': medio}
 
 
+def puente(titulo, pub, url, medio):
+    t = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', titulo))).strip()
+    if re.search(r'puente', t, re.I) and re.search(r'c[áa]ceres|s[áa]nchez cerro|bolognesi|eguiguren|puente rojo|san miguel|independencia|puente grau', t, re.I) and re.search(r'cerr(?!o\b)|cierr|clausur|\babr(?!il)|reabr|habilit|restri|tr[áa]nsito|colaps', t, re.I):
+        return {'t': int(pub.timestamp() * 1000), 'h': t[:160], 'u': url, 'm': medio}
+
+
 def junta(ant, nuevas, ahora):
     """Una lectura por hora y lugar, de los últimos 5 días. Un salto fuera de lo posible espera a que otra nota lo repita."""
     R = {(x['t'], x['l']): x for x in ant if x['t'] > ahora - 120 * 36e5}
@@ -169,7 +176,7 @@ def main(ent, sal, todo):
         A = json.load(open(ent, encoding='utf-8'))
     except (OSError, ValueError):
         A = {}
-    ahora, L, E, F = time.time() * 1000, [], [], dict(A.get('f') or {})
+    ahora, L, E, U, F = time.time() * 1000, [], [], {x['u']: x for x in A.get('pt') or []}, dict(A.get('f') or {})
     P = [('El Tiempo', lambda: tiempo('per_page=40'))]
     if not A.get('l'):
         P.append(('El Tiempo', lambda: tiempo('per_page=60&search=caudal')))
@@ -184,6 +191,8 @@ def main(ent, sal, todo):
                 L += lecturas(cuerpo, pub, url, m) + tablas(cuerpo, pub, url, m)
                 if e := evacua(titulo, pub, url, m):
                     E.append(e)
+                if e := puente(titulo, pub, url, m):
+                    U[url] = e
             bien, F[medio] = bien + 1, int(ahora)
         except Exception as e:
             print(f'{medio}: {type(e).__name__} {e}', file=sys.stderr)
@@ -192,7 +201,8 @@ def main(ent, sal, todo):
     if A.get('ev'):
         E.append(A['ev'])
     E = sorted((e for e in E if ahora - 24 * 36e5 < e['t'] <= ahora + 3e5), key=lambda e: e['t'])
-    json.dump({'v': 1, 'rev': int(ahora), 'f': F, 'l': junta(A.get('l') or [], L, ahora), 'ev': E[-1] if E else None}, open(sal, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    json.dump({'v': 1, 'rev': int(ahora), 'f': F, 'l': junta(A.get('l') or [], L, ahora), 'ev': E[-1] if E else None,
+               'pt': sorted((x for x in U.values() if ahora - 72 * 36e5 < x['t'] <= ahora + 3e5), key=lambda x: -x['t'])[:3]}, open(sal, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 
 
 if __name__ == '__main__':
