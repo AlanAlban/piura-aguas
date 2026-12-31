@@ -16,8 +16,23 @@ ahora = time.time()
 H = int(ahora // 3600)
 
 
-def baja(u, t=40):
-    return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=t).read()
+def baja(u, t=40, espera=15):
+    """Descarga con un límite total de t segundos: el de urllib solo cuenta cada espera, y un sitio lento lo alarga sin fin."""
+    fin, o = time.monotonic() + t, []
+    with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=espera) as r:
+        while b := r.read1(65536):
+            o.append(b)
+            if time.monotonic() > fin:
+                raise TimeoutError
+    return b''.join(o)
+
+
+def medido(n, f, *a):
+    t = time.monotonic()
+    try:
+        return f(*a)
+    finally:
+        print(f'{n}: {time.monotonic() - t:.1f} s', flush=True)
 
 
 def lee(n):
@@ -36,7 +51,7 @@ def pronostico(pts, ant):
         for i in range(0, len(pts), 40):
             q = pts[i:i + 40]
             r = json.loads(baja('https://api.open-meteo.com/v1/forecast?latitude=' + ','.join(str(LA[a]) for a, _ in q) + '&longitude=' + ','.join(str(LO[b]) for _, b in q)
-                                + '&hourly=precipitation&past_days=5&forecast_days=3&timezone=GMT', 60))
+                                + '&hourly=precipitation&past_days=5&forecast_days=3&timezone=GMT', 100, 80))  # a veces responde muy lento
             r = r if isinstance(r, list) else [r]
             h0 = int(dt.datetime.fromisoformat(r[0]['hourly']['time'][0] + '+00:00').timestamp() // 3600)
             P += [[round(v or 0, 1) for v in x['hourly']['precipitation']] for x in r]
@@ -113,7 +128,7 @@ def titulares():
     F = [('El Tiempo', 'https://eltiempo.pe/news.xml'), ('RPP', 'https://rpp.pe/rss'), ('Infobae', 'https://www.infobae.com/arc/outboundfeeds/news-sitemap/category/peru/?outputType=xml')]
     for n, u in F:
         try:
-            s = baja(u).decode('utf-8', 'ignore')
+            s = medido(n, baja, u, 20).decode('utf-8', 'ignore')
             for m in re.findall(r'<(?:url|item)>(.*?)</(?:url|item)>', s, re.S):
                 g = lambda p: (re.search(p, m, re.S) or [None, ''])[1].strip()
                 limpio = lambda z: re.sub(r'\s+', ' ', re.sub('<[^>]+>', '', html.unescape(z.replace('<![CDATA[', '').replace(']]>', '')))).strip()
@@ -141,11 +156,11 @@ def main():
     pts = sorted({(int(a + p), int(b + q)) for a, b in zip(i, j) for p in (0, 1) for q in (0, 1)})
     pts = [list(p) for p in pts]
     f = {}
-    G, e = pronostico(pts, lee('lluvia.json'))
+    G, e = medido('Open-Meteo', pronostico, pts, lee('lluvia.json'))
     if e:
         f['om'] = e
     try:
-        reg = pluviometros()
+        reg = medido('Observatorio', pluviometros)
     except Exception as e:
         reg = []
         f['ob'] = type(e).__name__
