@@ -1,0 +1,9 @@
+{
+  "revisado": "2026-12-30T23:50-05:00",
+  "puentes": {
+    "caceres": {"estado": "cerrado", "para": "vehículos y peatones", "fecha": "2026-12-30", "fuente": "Infobae", "url": "https://www.infobae.com/peru/2026/12/30/piura-permanece-bajo-el-agua-tras-mas-de-15-horas-de-lluvias-y-crece-la-alerta-por-el-rio/"},
+    "eguiguren": {"estado": "abierto", "para": "", "fecha": "2026-12-29", "fuente": "Andina", "url": "https://andina.pe/agencia/noticia-alerta-piura-cierran-puentes-ante-llegada-una-nueva-crecida-del-rio-piura-1105415.aspx"},
+    "sanchezcerro": {"estado": "cerrado", "para": "vehículos y peatones", "fecha": "2026-12-29", "fuente": "Andina", "url": "https://andina.pe/agencia/noticia-alerta-piura-cierran-puentes-ante-llegada-una-nueva-crecida-del-rio-piura-1105415.aspx"},
+    "bolognesi": {"estado": "abierto", "para": "", "fecha": "2026-12-29", "fuente": "Andina", "url": "https://andina.pe/agencia/noticia-alerta-piura-cierran-puentes-ante-llegada-una-nueva-crecida-del-rio-piura-1105415.aspx"}
+  }
+}

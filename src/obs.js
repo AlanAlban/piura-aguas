@@ -14,6 +14,8 @@ const OBS=(()=>{const H=36e5,B='https://observatoriopiura.org/data/',ID={P:'2105
         o.g.push({n:tx(r.name),d:tx(r.district),la:r.lat,lo:r.lon,p:[...p].sort((a,b)=>a[0]-b[0]),day})}
       else if(ok(r.sum_24h_mm,700)&&r.basin==='Piura')o.up.push([tx(r.name),r.lat,r.lon,r.sum_24h_mm])}
     const a=(d.rain_warning_areas||[]).find(x=>x.places);if(a){const v=Math.max(+a.places.piura||0,+a.places.castilla||0);if(v>0&&v<5)o.lv=[v,tx(a.date,10)]}
+    const MS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],fe=t=>{const m=/(\d{1,2}) de ([a-zñ]+) de (\d{4}) a las (\d\d):(\d\d)/i.exec(t||''),k=m?MS.indexOf(m[2].toLowerCase().replace('setiembre','septiembre')):-1;return k<0?NaN:Date.UTC(+m[3],k,+m[1],+m[4]+5,+m[5])};
+    for(const w of d.weather_warnings||[])if(/PRECIPIT|LLUVIA/i.test(w.title||'')&&[2,3,4].includes(w.level_code)&&Number.isInteger(w.number)){const a=fe(w.start),b=fe(w.end);if(b>a&&(!o.sl||w.level_code>o.sl[1]))o.sl=[w.number,w.level_code,a,b]}
     for(const w of d.hydro_warnings||[])if(/EGUIGUREN|TAMBOGRANDE|ÑACARA|ÑÁCARA/i.test(w.station||'')&&/^(amarillo|naranja|rojo)$/.test(w.level))o.av.push([/EGUI/i.test(w.station)?'la ciudad':/TAMBO/i.test(w.station)?'Tambogrande':'Ñácara',w.level]);
     const pe=(d.pechp?.rows||[]).find(r=>/S[aá]nchez Cerro/.test(r.label||''));if(pe&&ok(pe.at_07h,12000)&&/^\d{4}-\d\d-\d\d$/.test(d.pechp.date))o.pe=[T(d.pechp.date+'T07:00'),pe.at_07h];
     return o}

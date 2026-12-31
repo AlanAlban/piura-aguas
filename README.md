@@ -14,7 +14,8 @@ Todo está en `index.html`, sin servidor propio; las dos imágenes Sentinel-2 es
 - Lluvia por hora de tres pluviómetros del Senamhi, vía el Observatorio
 - Estaciones de lluvia de la Universidad de Piura. La de Piura se descarta sola cuando marca 0 mientras los pluviómetros del Senamhi miden lluvia.
 - Rayos del detector GLM de GOES-19 (NOAA)
-- [Radar de lluvia de la Universidad de Piura](https://ecrmm.udep.edu.pe/Radar/lluvia.html), cada 2 minutos mientras la capa está abierta
+- [Radar de lluvia de la Universidad de Piura](https://ecrmm.udep.edu.pe/Radar/lluvia.html): es lo primero que se carga al entrar. Se renueva cada 4 minutos, o cada 2 con la capa abierta.
+- Avisos oficiales de lluvia del Senamhi, vía el Observatorio
 - Tormentas GOES-19 (NOAA)
 - Pronóstico de lluvia de [Open-Meteo](https://open-meteo.com/) y, de respaldo, de [MET Norway](https://api.met.no/) (CC BY 4.0)
 - Caudal modelado GloFAS (Copernicus) y agua vista por satélite, NASA GIBS (OPERA, VIIRS, IMERG)
@@ -33,6 +34,10 @@ La ubicación se pide con permiso, se queda en el dispositivo y no se envía a n
 | Extrema | más de 15 |
 
 Los cortes son los del mapa de lluvia en tiempo real del Senamhi y los nombres siguen sus avisos a muy corto plazo. La correspondencia entre unos y otros es nuestra: no encontramos una tabla oficial que los una.
+
+## Actualizar los puentes
+
+Los cierres están en `puentes.json`. Para cambiar uno, edita ese archivo en GitHub: `estado` admite `cerrado`, `restringido` o `abierto`, y cada puente lleva `fecha`, `fuente` y `url`. La página lo relee cada 10 minutos, sin volver a construirla. El riesgo de cada puente sale del caudal y del agua estimada en los accesos.
 
 ## Qué se puede ajustar
 
@@ -55,6 +60,7 @@ Los cortes son los del mapa de lluvia en tiempo real del Senamhi y los nombres s
 - El centro de Catacaos sale seco con el caudal de 2017, y tuvo 1,8 m de agua. La Plaza de Armas da 0,5 m, menos que lo real.
 - La posición de los muros rotos en 2017 es aproximada.
 - Los rayos tienen un margen de unos 5 km y el satélite no distingue si tocaron tierra.
+- No encontramos una fuente en vivo de cierres de puentes: se muestra lo que publica la prensa, con su fecha.
 - No hay una fuente pública en vivo de cortes de luz: se muestran reportes de prensa con su fecha y las marcas que cada quien guarda en su dispositivo.
 - El radar de la UDEP se muestra, pero su servidor no permite leer los valores: no entra solo en el cálculo.
 - La malla no ve muros, sacos de arena ni motobombas.
