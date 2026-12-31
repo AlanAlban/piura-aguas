@@ -54,7 +54,10 @@ Los cierres están en `puentes.json`. Para cambiar uno, edita ese archivo en Git
 - Lluvia por zonas: cada cuenca usa la lluvia de su celda de 1 km. El radar de la UDEP da el reparto y los pluviómetros la cantidad, hora por hora; sin radar se interpolan los tres pluviómetros. Al esconder un pluviómetro y estimarlo con los otros dos, el error cuadrático medio bajó de 12,4 a 6,9 mm por hora, pero son solo 9 comparaciones, de la noche del 30 de diciembre de 2026.
 - El agua que rebosa de una cuenca a otra se calcula como si las dos recibieran la misma lluvia, y la lluvia prevista solo distingue cuatro sectores.
 - Lluvia: el modelo usado falló en promedio 15 mm por día frente a los pluviómetros, del 22 al 30 de diciembre de 2026. La hora de fin es prudente: en esos días la lluvia siempre paró antes.
-- Desborde de 2017: calle Lima 1,7 m (hubo 1,5 en el centro), mercado de Castilla 0,8 (hubo 1,2), UNP 1,1 (hubo 1,2).
+- Cuencas ciegas, con la imagen Sentinel-2 del 26 de diciembre de 2026 (12 horas después de unos 40 mm; cerca del 40 % de la ciudad estaba bajo nubes): el 82 % de las 51 lagunas de 0,2 ha o más cae donde el modelo marca agua, frente a 24 % al azar. De las cuencas de 1 ha o más, el 24 % tenía agua visible, frente a 10 % al azar; de las menores, 9 % frente a 6 %, y por eso quedan ocultas si nada de este mes las respalda.
+- Profundidad, con reportes de prensa de diciembre de 2026: 2,2 m en El Chilcal (reportaron 2), 1 m en 4 de Octubre (1), y de 0,4 a 0,7 m en Santa Margarita, Las Dalias y La Molina II (más de 1 m).
+- Drenaje: entre el 26 y el 28 de diciembre las lagunas en terreno abierto bajaron a cerca del 60 % de su área, lo que equivale a una vida media de unas 48 horas. Las calles se secaron antes. El valor por defecto sigue en 24 horas.
+- Desborde del río, comprobado con 2017 porque es la última vez que entró a la ciudad de Piura: calle Lima 1,7 m (hubo 1,5 en el centro), mercado de Castilla 0,8 (hubo 1,2), UNP 1,1 (hubo 1,2).
 
 ## Límites
 
