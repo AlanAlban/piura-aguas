@@ -62,7 +62,7 @@ Los cierres están en `puentes.json`. Para cambiar uno, edita ese archivo en Git
 - Los rayos tienen un margen de unos 5 km y el satélite no distingue si tocaron tierra.
 - No encontramos una fuente en vivo de cierres de puentes: se muestra lo que publica la prensa, con su fecha.
 - No hay una fuente pública en vivo de cortes de luz: se muestran reportes de prensa con su fecha y las marcas que cada quien guarda en su dispositivo.
-- El radar de la UDEP se muestra, pero su servidor no permite leer los valores: no entra solo en el cálculo.
+- El radar de la UDEP lo lee un proceso de GitHub Actions (`vigia/`), que deja las cifras en la rama `datos`. GitHub puede retrasarlo varios minutos. Para apagarlo: Actions, vigia, Disable workflow.
 - La malla no ve muros, sacos de arena ni motobombas.
 
 ## Reconstruir
