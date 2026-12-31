@@ -20,7 +20,7 @@ const UE={piura:[-5.17,-80.639,'Piura'],chavez:[-5.17,-80.31,'Chávez'],morropon
 function tiempo(la,lo,t){const w=cliOk()?CLI.w(la,lo,t):null;if(!w)return null;let a=0,b=0,s=0,ob=null;for(const k in UE){const u=st.ud?.[k];if(!u||typeof u.temperatura!=='number'||!(u.temperatura>5&&u.temperatura<48))continue;const d=far(la,lo,...UE[k]),ed=Math.abs(t-u.ts)/H,g=Math.max(0,1-ed/6)*Math.exp(-((d/60)**2));if(g<.02)continue;const m=CLI.w(UE[k][0],UE[k][1],u.ts);if(!m)continue;const p=1/(d*d+100);
     a+=p*g*clamp(u.temperatura-m.T,-6,6);b+=p*g*(typeof u.puntoRocio==='number'?clamp(u.puntoRocio-m.d,-6,6):0);s+=p;if(d<15&&ed<1.2&&typeof u.viento==='number'&&u.viento>=0&&u.viento<150&&(!ob||d<ob.d))ob={d,v:u.viento,t:u.ts,n:UE[k][2]}}
   if(s){w.T+=a/s;w.d=Math.min(w.T,w.d+b/s)}w.hr=Math.min(100,100*Math.exp(17.625*w.d/(243.04+w.d)-17.625*w.T/(243.04+w.T)));if(ob){w.v10=ob.v;w.g=Math.max(w.g,ob.v)}w.ob=ob;w.se=sensa(w.T,w.hr);return w}
-const RUM=['norte','noreste','este','sureste','sur','suroeste','oeste','noroeste'],RUA=['N','NE','E','SE','S','SO','O','NO'],rum=a=>Math.round(((a%360)+360)%360/45)%8;
+const RUM=['norte','noreste','este','sureste','sur','suroeste','oeste','noroeste'],RUA=['N','NE','E','SE','S','SO','O','NO'],rum=a=>Math.round(((a%360)+360)%360/45)%8,haci=de=>RUM[rum(de+180)];// los modelos dan de dónde viene el viento; aquí se dice y se dibuja siempre hacia dónde va
 // hacia dónde y a cuánto se mueven las tormentas: lo medido por el radar y, con las horas, el viento de altura
 function tor(la,lo,t){const e=nubOk()?NUB.cel(la,lo):-1,m=e<0||!NUB.d?.m?null:NUB.mueve(e),w=cliOk()?CLI.w(la,lo,t):null,f=m?clamp(1-((t-NUB.t)/H-1)/2,0,1):0;if(!m&&!w)return null;let y=0,x=0;if(w){y=-w.V/2;x=w.U/2}if(f){y=m[0]*f+y*(1-f);x=m[1]*f+x*(1-f)}return{v:Math.hypot(x,y),a:(Math.atan2(x,-y)*180/Math.PI+360)%360,r:f}}
 
@@ -82,18 +82,22 @@ function lluH(la,lo){if(mode!=='live')return'';const n=now(),fu=Math.abs(cur-n)>
   const y=cayo(la,lo,1),z=cayo(la,lo,24),mm=v=>v<.05?'0':m1(v),c1=y&&n-y.d<85*6e4?`<b>${mm(y.v)} mm</b> en la última hora`:a&&a.h!==null?`<b>${mm(a.h)} mm</b> de ${hm(a.te-H)} a ${hm(a.te)}`:'',c2=z&&n-z.d>1.6*H?`<b>${mm(z.v)} mm</b> ${n-z.d>23.2*H?'en 24 horas':'desde las '+hm(z.d)}${z.g?', hasta las '+hm(z.d+24*H):''}`:'';if(c1||c2)q.push(`<p>Cayó: ${[c1,c2].filter(Boolean).join('; ')}.</p>`);
   const[p2]=suma([{la,lo}],2),[p24]=suma([{la,lo}],24,H);if(p2)q.push(`<div class="lp"><p>Próximas 2 horas: ${mmx(p2.s)}</p>${barra(p2.b,40)}<i><span>${hm(n)}</span><span>${hm(n+2*H)}</span></i></div>`);
   if(p24)q.push(`<div class="lp"><p>Próximas 24 horas: ${mmx(p24.s)}${p24.s>=5?` (de ${Math.round(PRO.bajo(p24.s))} a ${Math.round(PRO.alto(p24.s))})`:''}</p>${barra(p24.b,40)}<i><span>${hm(n)}</span><span>${hm(n+12*H)}</span><span>${hm(n+24*H)}</span></i></div>`);
-  const w=tiempo(la,lo,fu?cur:n);if(w)q.push(`<p>${fle(w.de)} Viento del ${RUM[rum(w.de)]}, ${Math.round(w.v10)}\u00a0km/h. ${Math.round(w.T)}\u00a0°C, <small>se siente como ${Math.round(w.se)}\u00a0°C</small></p>`);
+  const w=tiempo(la,lo,fu?cur:n);if(w)q.push(`<p>${fle(w.de)} Viento hacia el ${haci(w.de)}, ${Math.round(w.v10)}\u00a0km/h. ${Math.round(w.T)}\u00a0°C, <small>se siente como ${Math.round(w.se)}\u00a0°C</small></p>`);
   const g=plCer(la,lo);if(g&&g[0]<45)q.push(`<p class="mut">Pluviómetro más cercano: ${esc(g[1].n)}, a ${mt(g[0])}. ${m1(g[1].h)} mm de ${hm(g[1].t-H)} a ${hm(g[1].t)}${g[1].s>=0?` y ${m1(g[1].s)} en 24 horas`:''}.</p>`);
   return`<div class="lt">${q.join('')}</div>`}
-const fle=(de,s=17)=>`<svg class="fv" width="${s}" height="${s}" viewBox="0 0 24 24" style="transform:rotate(${Math.round(de+180)}deg)" aria-hidden="true"><path d="M12 2l7 10-5.200-1.600V22h-3.600V10.400L5 12Z" fill="currentColor"/></svg>`;
+// la flecha usa los mismos ocho rumbos que el texto, para que siempre coincidan
+const fle=(de,s=17)=>`<svg class="fv" width="${s}" height="${s}" viewBox="0 0 24 24" style="transform:rotate(${rum(de+180)*45}deg)" aria-hidden="true"><path d="M12 2l7 10-5.200-1.600V22h-3.600V10.400L5 12Z" fill="currentColor"/></svg>`;
 const lugar=(la,lo)=>{if(cell(la,lo)>=0)return barrio(la,lo);const[k,d]=dcer(la,lo);return!d||k>60?'Punto del mapa':k<2.5?d.n:`A ${mt(k)} de ${d.n}`};
 // toque en un lugar sin nada marcado, dentro o fuera de la ciudad
 function toca1(la,lo){if(mode!=='live')return;const h=lluH(la,lo);popup(lo,la,`<b>${esc(lugar(la,lo))}</b>${h}`)}
 
 /* ---------- Ventana de viento y temperatura ---------- */
 let mtK='';
-function metUp(){const e=$('met');if(!map||mode!=='live'||!cliOk()){e.hidden=true;return}const c=map.getCenter(),en=cell(c.lat,c.lng)>=0,[k,d]=dcer(c.lat,c.lng),P=en||!d||k>40?{n:'Piura',la:CI[0],lo:CI[1]}:d,fu=cur>now()+6e5,t=follow?now():cur,w=tiempo(P.la,P.lo,t);if(!w){e.hidden=true;return}e.hidden=false;const q=[P.n,Math.round(w.v10),rum(w.de),Math.round(w.de/10),Math.round(w.T),Math.round(w.se),fu?hm(cur):''].join();if(q===mtK)return;mtK=q;
-  e.innerHTML=`<span class="v">${fle(w.de,22)}<b>${Math.round(w.v10)}<small>km/h</small></b></span><i>del ${RUM[rum(w.de)]}</i><b class="t">${Math.round(w.T)}\u00a0°C</b><i class="s">Se siente ${Math.round(w.se)}\u00a0°C</i><i class="l">${esc(P.n)}${fu?', '+hm(cur):''}</i>`;e.setAttribute('aria-label',`${P.n}: viento del ${RUM[rum(w.de)]} a ${Math.round(w.v10)} kilómetros por hora, ${Math.round(w.T)} grados, se siente como ${Math.round(w.se)}. Pulsa para ver el pronóstico`)}
+function metUp(){const e=$('met');if(!map||mode!=='live'||!cliOk()){e.hidden=true;return}const c=map.getCenter(),en=cell(c.lat,c.lng)>=0,[k,d]=dcer(c.lat,c.lng),P=en||!d||k>40?{n:'Piura',la:CI[0],lo:CI[1]}:d,fu=cur>now()+6e5,t=follow?now():cur,w=tiempo(P.la,P.lo,t);if(!w){e.hidden=true;return}e.hidden=false;
+  // leyenda: el mismo rumbo que se ve en las flechas del mapa
+  const o=tor(P.la,P.lo,Math.max(cur,NUB.t));$('kRf').innerHTML=o&&o.v>=1.5?`${fle(o.a+180,14)} Las tormentas van hacia el ${RUM[rum(o.a)]}`:'Las tormentas casi no se mueven';$('kVt').innerHTML=`${fle(w.de,14)} Viento hacia el ${haci(w.de)}`;
+  const q=[P.n,Math.round(w.v10),rum(w.de),Math.round(w.de/10),Math.round(w.T),Math.round(w.se),fu?hm(cur):''].join();if(q===mtK)return;mtK=q;
+  e.innerHTML=`<span class="v">${fle(w.de,22)}<b>${Math.round(w.v10)}<small>km/h</small></b></span><i>Viento hacia el ${haci(w.de)}</i><b class="t">${Math.round(w.T)}\u00a0°C</b><i class="s">Se siente ${Math.round(w.se)}\u00a0°C</i><i class="l">${esc(P.n)}${fu?', '+hm(cur):''}</i>`;e.setAttribute('aria-label',`${P.n}: viento hacia el ${haci(w.de)} a ${Math.round(w.v10)} kilómetros por hora, ${Math.round(w.T)} grados, se siente como ${Math.round(w.se)}. Pulsa para ver el pronóstico`)}
 
 /* ---------- Tablas del panel ---------- */
 // lo que viene por tramos del día, con probabilidad, viento y temperatura
