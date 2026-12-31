@@ -26,15 +26,14 @@ jobs:
         uses: actions/checkout@v4
         with: { sparse-checkout: region, persist-credentials: false }
       - if: steps.fecha.outputs.sigue == 'si'
-        uses: actions/cache@v4
-        with: { path: ~/np, key: numpy-2.2.6-py3.12 }
+        uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
       - if: steps.fecha.outputs.sigue == 'si'
         name: Calcular y publicar
         env:
           REMOTO: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
         run: |
-          export PYTHONPATH=~/np
-          python3 -c 'import numpy' 2> /dev/null || pip install -q --only-binary :all: --upgrade --target ~/np numpy==2.2.6
+          pip install -q --only-binary :all: numpy==2.2.6
           echo "numpy listo a los $SECONDS s"
           mkdir sal && cd sal && git init -q -b region
           git config user.name region; git config user.email region@users.noreply.github.com

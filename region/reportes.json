@@ -1,5 +1,16 @@
 {
- "rev": "2026-12-31T09:45-05:00",
+ "rev": "2026-12-31T09:50-05:00",
+ "avi": {
+  "n": "Evacúa si vives en zonas bajas o junto al río Piura",
+  "t": "A las 8:00 el puente Sánchez Cerro marcó 1 930 m³/s, sobre el umbral rojo. Rige en Piura, Castilla, Catacaos, Cura Mori, El Tallán, La Arena, La Unión, Vice, Bernal, Bellavista de la Unión, Cristo Nos Valga y Rinconada Llicuar. Aléjate de riberas, diques y puentes.",
+  "o": "Comunicado 05-2026 del COER Piura",
+  "f": "2026-12-31",
+  "h": "08:00",
+  "s": [
+   "El Tiempo",
+   "https://eltiempo.pe/local/alerta-roja-en-piura-piden-evacuar-zonas-de-riesgo-tras-crecida-del-rio-a-1930-m%C2%B3-s/"
+  ]
+ },
  "r": [
   {
    "k": "puente",

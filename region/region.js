@@ -11,7 +11,7 @@ const CSS=`#app.reg>:not(#map):not(#rg),#app.reg #mini,#app.reg #lay,#app.reg #k
 #app #rgZ{position:absolute;z-index:5;inset:auto 0 0;height:40dvh;transform:none;visibility:visible;border-radius:18px 18px 0 0;padding:0 16px calc(20px + env(safe-area-inset-bottom));background:var(--bg);box-shadow:0 -4px 20px #0004;overflow-y:auto;transition:height .2s}
 #rg[data-a=min] #rgZ{height:calc(76px + env(safe-area-inset-bottom));overflow:hidden}#rg[data-a=min] .rgb{visibility:hidden}#rg[data-a=max] #rgZ{height:calc(100dvh - 90px)}
 #rgG{position:sticky;top:0;z-index:1;display:block;width:calc(100% + 32px);margin:0 -16px;height:26px;border:0;background:var(--bg);touch-action:none}#rgG:before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:light-dark(#b9c6cc,#4a606c);margin:auto}
-#rgS{margin:2px 0 10px}#rgZ h2{margin:22px 0 4px}
+#rgS{margin:2px 0 10px}#rgV{border-inline-start:5px solid #d8232a;background:light-dark(#fdebea,#3a1a1b);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:15px;line-height:1.4}#rgV b{display:block;font-size:16.5px}#rgV small{display:block;font-size:13.5px;margin-top:4px}#rgZ h2{margin:22px 0 4px}
 .rgl{list-style:none;margin:0;padding:0}.rgl button{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:start;text-align:start;border:0;border-top:1px solid var(--line);background:none;padding:10px 0;font-size:14.5px;line-height:1.38}.rgl button:hover:not(:disabled){background:var(--soft)}.rgl button:disabled{cursor:default}.rgl b{display:block;font-size:15.5px;font-weight:600}.rgl small{display:block;color:var(--mut);font-size:13.5px}.rgl i{width:14px;height:14px;border-radius:50%;margin:4px 7px}.rgl em{font:600 18px/1.2 var(--fc);text-align:end;white-space:nowrap}.rgl em small{font:400 13.5px var(--f)}
 .rgl button.rgt{display:block;text-align:center;font-weight:500;color:var(--ac);min-height:44px;font-size:15px}
 .rgs{display:flex;gap:4px;background:var(--soft);border-radius:10px;padding:4px;margin:8px 0}.rgs button{flex:1;border:0;background:none;border-radius:7px;min-height:44px;font-weight:500;font-size:14.5px;padding:2px 4px}.rgs button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px #0003}.rgs button:disabled{opacity:.45;cursor:default}
@@ -82,6 +82,7 @@ const listas=()=>{lis('#rgA',r=>r.e===0);lis('#rgB',r=>r.e===1);lis('#rgC',r=>r.
 function panel(){const N=k=>D.r.filter(r=>r.e===k).length,rv=new Date(D.rev);
   q('#rgS').innerHTML=`<b>${N(0)} puntos por donde no debes pasar</b> y ${N(1)} con restricción`;
   q('#rgF').textContent=`Reportes de prensa, Sutran, MTC y Senamhi revisados el ${dia(D.rev.slice(0,10))} a las ${hora(rv)}.`;
+  const v=D.avi,e=q('#rgV');e.hidden=!v;if(v)e.innerHTML=`<b>${c.esc(v.n)}</b>${c.esc(v.t)}<small>${c.esc(v.o)}, ${dia(v.f)}${hace(v.f)>1?'. Puede haber cambiado':''}. <a href="${v.s[1]}" target="_blank" rel="noopener">${v.s[0]}</a></small>`;
   listas();
   riesgo();rios();tit()}
 function riesgo(){const e=q('#rgR'),m=q('#rgM');for(const b of box.querySelectorAll('[data-h]')){b.setAttribute('aria-pressed',+b.dataset.h===hz);b.disabled=!!V&&!V.tl&&+b.dataset.h>0}
@@ -110,7 +111,7 @@ const todo=()=>c.map.fitBounds(BB,{padding:8,duration:600});
 function arma(){const cs=document.createElement('style');cs.textContent=CSS;document.head.append(cs);box=document.createElement('div');box.id='rg';box.dataset.a='mid';for(const k in IC)IU[k]=img(k);
   box.innerHTML=`<header id="rgH"><button class="btn" id="rgX">← Ciudad</button><h2>Región Piura</h2><button class="btn" id="rgY" aria-label="Ubicarme">Ubicarme</button><div id="rgP" role="group" aria-label="Qué mostrar"><button data-c="dan" aria-pressed="true"><img src="${IU.i0}" alt="">Vías y puentes</button><button data-c="act" aria-pressed="true"><img src="${IU.i2}" alt="">Huaicos activos</button><button data-c="rie" aria-pressed="true"><i></i>Huaicos posibles</button><button data-c="rio" aria-pressed="true"><i style="background:#2c8a6f"></i>Ríos</button></div></header>
 <aside id="rgZ" aria-label="Detalle de la región"><button id="rgG" aria-label="Ampliar o reducir el panel"></button><p id="rgS" class="lead"></p>
-<div class="rgb"><p class="sm mut" id="rgF"></p><p class="sm"><a href="${SUT}" target="_blank" rel="noopener">Mapa oficial de la Sutran</a>: confirma ahí antes de viajar. Emergencias: <a href="tel:115">115</a> y <a href="tel:116">116</a>.</p>
+<div class="rgb"><div id="rgV" hidden></div><p class="sm mut" id="rgF"></p><p class="sm"><a href="${SUT}" target="_blank" rel="noopener">Mapa oficial de la Sutran</a>: confirma ahí antes de viajar. Emergencias: <a href="tel:115">115</a> y <a href="tel:116">116</a>.</p>
 <h2>No pases por aquí</h2><ul class="rgl" id="rgA"></ul><h2>Paso con restricción</h2><ul class="rgl" id="rgB"></ul>
 <h2>Huaicos, quebradas y ríos activos</h2><ul class="rgl" id="rgC"></ul>
 <h2>Huaicos y crecidas posibles</h2><p class="sm" id="rgO"></p><div class="rgs" role="group" aria-label="Cuándo"><button data-h="0">Ahora</button><button data-h="1">Próximas 24 h</button><button data-h="2">24 a 48 h</button></div>
