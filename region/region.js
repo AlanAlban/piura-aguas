@@ -5,8 +5,8 @@ const RAW='https://raw.githubusercontent.com/AlanAlban/piura-aguas/region/vivo.j
 const COL=['#8fa3ad','#f2c200','#f07c12','#d8232a'],NIV=['Bajo','Medio','Alto','Muy alto'],EST=['Sin paso','Con restricción','Activa','Desbordado'],CE=['#d8232a','#e8730c','#7b4a1e','#1f5fa8'];
 const BB=[[-81.36,-6.05],[-79.18,-4.05]];
 const CSS=`#app.reg>:not(#map):not(#rg),#app.reg #mini,#app.reg #lay,#app.reg #key,#app.reg #av,#app.reg #fx{display:none!important}
-#rgH{position:absolute;z-index:4;top:calc(8px + env(safe-area-inset-top));inset-inline:8px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 10px;background:var(--bg);border-radius:14px;box-shadow:0 2px 14px #0003;padding:8px}
-#rgH h2{margin:0;font-size:18px;text-align:center}#rgH .btn{padding:6px 10px}
+#rgH{position:absolute;z-index:4;top:calc(8px + env(safe-area-inset-top));inset-inline:8px;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:6px;background:var(--bg);border-radius:14px;box-shadow:0 2px 14px #0003;padding:8px}
+#rgH h2{margin:0;font-size:18px;text-align:center}#rgH .btn{padding:6px 9px}
 #rgP{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#rgP button{display:grid;justify-items:center;align-content:start;gap:3px;min-height:64px;padding:6px 2px 4px;text-align:center!important;border:1px solid var(--line);border-radius:10px;background:none;font-size:13.5px;font-weight:500;line-height:1.15;opacity:.55}#rgP button[aria-pressed=true]{opacity:1;background:var(--soft);border-color:var(--mut)}#rgP img{width:22px;height:22px;flex:none}#rgP i{width:16px;height:16px;margin:3px;border-radius:50%;background:linear-gradient(90deg,#f07c12 50%,#d8232a 50%);flex:none}
 #app #rgZ{position:absolute;z-index:5;inset:auto 0 0;height:40dvh;transform:none;visibility:visible;border-radius:18px 18px 0 0;padding:0 16px calc(20px + env(safe-area-inset-bottom));background:var(--bg);box-shadow:0 -4px 20px #0004;overflow-y:auto;transition:height .2s}
 #rg[data-a=min] #rgZ{height:calc(76px + env(safe-area-inset-bottom));overflow:hidden}#rg[data-a=min] .rgb{visibility:hidden}#rg[data-a=max] #rgZ{height:calc(100dvh - 90px)}
@@ -112,7 +112,7 @@ const margen=()=>{const m=c.mob();c.map.setPadding(m?{top:q('#rgH').offsetHeight
 const todo=()=>c.map.fitBounds(BB,{padding:8,duration:600});
 
 function arma(){const cs=document.createElement('style');cs.textContent=CSS;document.head.append(cs);box=document.createElement('div');box.id='rg';box.dataset.a='mid';for(const k in IC)IU[k]=img(k);
-  box.innerHTML=`<header id="rgH"><button class="btn" id="rgX">← Ciudad</button><h2>Región Piura</h2><button class="btn" id="rgY" aria-label="Ubicarme">Ubicarme</button><div id="rgP" role="group" aria-label="Qué mostrar"><button data-c="dan" aria-pressed="true"><img src="${IU.i0}" alt="">Vías y puentes</button><button data-c="act" aria-pressed="true"><img src="${IU.i2}" alt="">Huaicos activos</button><button data-c="rie" aria-pressed="true"><i></i>Huaicos posibles</button><button data-c="rio" aria-pressed="true"><i style="background:#2c8a6f"></i>Ríos</button></div></header>
+  box.innerHTML=`<header id="rgH"><button class="btn" id="rgX">← Ciudad</button><h2>Región</h2><button class="btn" id="rgK">Ver toda</button><button class="btn" id="rgY" aria-label="Ubicarme">Ubicarme</button><div id="rgP" role="group" aria-label="Qué mostrar"><button data-c="dan" aria-pressed="true"><img src="${IU.i0}" alt="">Vías y puentes</button><button data-c="act" aria-pressed="true"><img src="${IU.i2}" alt="">Huaicos activos</button><button data-c="rie" aria-pressed="true"><i></i>Huaicos posibles</button><button data-c="rio" aria-pressed="true"><i style="background:#2c8a6f"></i>Ríos</button></div></header>
 <aside id="rgZ" aria-label="Detalle de la región"><button id="rgG" aria-label="Ampliar o reducir el panel"></button><p id="rgS" class="lead"></p>
 <div class="rgb"><div id="rgV" hidden></div><p class="sm mut" id="rgF"></p><p class="sm"><a href="${SUT}" target="_blank" rel="noopener">Mapa oficial de la Sutran</a>: confirma ahí antes de viajar. Emergencias: <a href="tel:115">115</a> y <a href="tel:116">116</a>.</p>
 <h2>No pases por aquí</h2><ul class="rgl" id="rgA"></ul><h2>Paso con restricción</h2><ul class="rgl" id="rgB"></ul>
@@ -127,7 +127,7 @@ function arma(){const cs=document.createElement('style');cs.textContent=CSS;docu
 <p><b>Huaico o crecida.</b> Lo indica el relieve: mientras más empinada y corta la cuenca, más piedras y lodo puede traer. Esa parte no se pudo comprobar con los casos de este mes.</p>
 <p><b>Lo que no ve.</b> Lluvias muy locales entre pluviómetros, puentes o badenes tapados, ni defensas construidas. El trazo de la quebrada puede estar corrido unos 100 metros.</p></div></details></div></aside>`;
   c.$('app').append(box);
-  q('#rgX').onclick=cierra;q('#rgY').onclick=()=>{if(c.mob())alto('min');c.ubica()};
+  q('#rgX').onclick=cierra;q('#rgK').onclick=()=>{if(c.mob())alto('min');todo()};q('#rgY').onclick=()=>{if(c.mob())alto('min');c.ubica()};
   q('#rgP').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c;S[k]=!S[k];b.setAttribute('aria-pressed',S[k]);pinta()};
   const g=q('#rgG');let y0=null;g.onpointerdown=e=>{y0=e.clientY;g.setPointerCapture(e.pointerId)};g.onpointerup=e=>{const d=e.clientY-(y0??e.clientY),A=['min','mid','max'],i=A.indexOf(box.dataset.a);y0=null;alto(Math.abs(d)<12?(i?A[0]:A[1]):A[Math.max(0,Math.min(2,i+(d<0?1:-1)))])};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();alto(box.dataset.a==='min'?'mid':'min')}};
   q('#rgZ').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -145,6 +145,6 @@ async function trae(){const[a,b]=await Promise.allSettled([js(RAW+'?m='+Math.flo
   c.map.getSource('rg-sen').setData(c.FC(senamhi().map(z=>({type:'Feature',properties:{l:z.level},geometry:{type:'Polygon',coordinates:[[...z.outline,z.outline[0]]]}}))));riesgo();rios();tit();pinta()}
 async function abre(x){c=x;if(ok)return;ok=true;c.$('app').classList.add('reg');
   try{if(!R){[R,D]=await Promise.all([js(x.base+'region.json?v='+x.v),js(x.base+'reportes.json?m='+Math.floor(Date.now()/3e5))]);arma();capas();listo=true;panel();trae()}}catch(e){ok=false;R=null;c.$('app').classList.remove('reg');throw e}
-  box.hidden=false;for(const l of idsC)c.vis(l,false);alto('mid');pinta();todo();history.replaceState(null,'','#region');clearInterval(tm);tm=setInterval(()=>{if(!document.hidden&&ok)trae()},3e5)}
+  box.hidden=false;for(const l of idsC)c.vis(l,false);alto(c.quieto()?'min':'mid');pinta();if(!c.quieto())todo();history.replaceState(null,'','#region');clearInterval(tm);tm=setInterval(()=>{if(!document.hidden&&ok)trae()},3e5)}
 function cierra(){ok=false;box.hidden=true;clearInterval(tm);c.$('app').classList.remove('reg');for(const l of idsC)c.vis(l,true);c.aplica();pinta();history.replaceState(null,'',location.pathname+location.search);c.vuelve()}
 return{abre,cierra,get estado(){return{R,D,V,O,S,hz,ok}}}})();

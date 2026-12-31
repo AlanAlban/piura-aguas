@@ -1,10 +1,11 @@
-"""Lee el radar de lluvia de la Universidad de Piura y escribe vivo.json.
+"""Lee el radar de lluvia de la Universidad de Piura y escribe vivo.json, nubes.json y acum.json.
 
 El radar solo se publica como imagen: aquí cada color se convierte en mm/h según su propia leyenda.
 Uso: python vivo.py <vivo.json anterior o inexistente> <salida>
+nubes.json y acum.json (el movimiento de las tormentas, nubes.py) se actualizan en la misma carpeta que el primero.
 Sale con 3, sin escribir nada, si no hay un barrido más nuevo que el anterior.
 """
-import base64, datetime as dt, email.utils, io, json, sys, time, urllib.request
+import base64, datetime as dt, email.utils, io, json, os, sys, time, traceback, urllib.request
 import numpy as np
 from PIL import Image, ImageSequence
 
@@ -21,11 +22,22 @@ PLU = [(-5.19323, -80.62098), (-5.17528, -80.61654), (-5.24619, -80.68425)]  # p
 CIUDAD = (-5.195, -80.632)
 # cuadrícula de 1 km sobre la ciudad: primera fila y columna, y tamaño
 R0, C0, NR, NC = 57, 55, 19, 18
+IM = []  # imagen del último barrido
+BAR = []  # barridos digitalizados en esta vuelta, para nubes.py
 
 
 def get(u, n=0):
     r = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'piura-aguas/1.0', **({'Range': f'bytes=0-{n}'} if n else {})}), timeout=40)
     return r.read(), r.headers
+
+
+def animacion():
+    """Los cuadros de la animación de 3 horas, uno de cada dos: [(ms, imagen)]"""
+    b, h = get(UDEP + 'lluvia_3h/3h.gif')
+    im = Image.open(io.BytesIO(b)); n = im.n_frames; t = hora(h, 240)
+    for i, f in enumerate(ImageSequence.Iterator(im)):
+        if i % 2 == (n - 1) % 2:
+            yield t - (n - 1 - i) * 12e4, f
 
 
 def digitaliza(im):
@@ -46,7 +58,7 @@ def digitaliza(im):
     suma = np.bincount(q[ll], weights=MM[cl], minlength=NX * NY)
     nr = np.bincount(q[ll], minlength=NX * NY)
     seco = np.bincount(q[~ll & (sat < 25) & (med > 235)], minlength=NX * NY)
-    raya = np.bincount(q[~ll & (sat < 25) & (med < 200)], minlength=NX * NY)
+    raya = np.bincount(q[~ll & (sat < 25) & (med > 95) & (med < 152)], minlength=NX * NY)  # tono del rayado; la cuadrícula y los nombres son más claros
     v = suma / np.maximum(nr + seco, 1)
     return v.reshape(NY, NX), (raya / np.maximum(n, 1)).reshape(NY, NX)
 
@@ -62,7 +74,7 @@ def fila(t, v, o):
     r, c = int((N - CIUDAD[0]) / G), int((CIUDAD[1] - W) / G)
     u = lambda x: round(x, 1)
     return [int(t), [u(disco(v, *p, 4)) for p in ESQ], [u(disco(v, *p, 1)) for p in PLU], [u(disco(v, *CIUDAD, k)) for k in (4, 8, 18)],
-            u(float(v[r - 6:r + 9, c - 6:c + 5].max())), round(100 * float((o[r - 6:r + 9, c - 6:c + 5] > .12).mean()))]
+            u(float(v[r - 6:r + 9, c - 6:c + 5].max())), round(100 * float((o[r - 6:r + 9, c - 6:c + 5] > .05).mean()))]
 
 
 def ciudad(v):
@@ -108,26 +120,39 @@ def radar(ant):
     gif = ant.get('gif', 0)
     if not ser or t - ser[-1][0] > 45 * 6e4 or (falta and t - gif > 25 * 6e4):
         try:
-            b3, h3 = get(UDEP + 'lluvia_3h/3h.gif')
-            im = Image.open(io.BytesIO(b3)); n = im.n_frames; t3 = hora(h3, 240); u = ser[-1][0] if ser else 0; nuevo = {}
-            for i, f in enumerate(ImageSequence.Iterator(im)):
-                ti = t3 - (n - 1 - i) * 12e4
-                if i % 2 == (n - 1) % 2:
-                    v, o = digitaliza(f); suma(nuevo, ti, ciudad(v))
-                    if u < ti < t:
-                        ser.append(fila(ti, v, o))
+            u = ser[-1][0] if ser else 0; nuevo = {}
+            for ti, f in animacion():
+                v, o = digitaliza(f); BAR.append((ti, v, o)); suma(nuevo, ti, ciudad(v))
+                if u < ti < t:
+                    ser.append(fila(ti, v, o))
             for e, x in nuevo.items():
                 if hueco(x[0]) < hueco(hs.get(e, ([],))[0]):
                     hs[e] = x
             gif = t
         except Exception as e:
             print('animación:', e)
-    v, o = digitaliza(Image.open(io.BytesIO(b)))
+    IM[:] = [Image.open(io.BytesIO(b))]; v, o = digitaliza(IM[0]); BAR.append((t, v, o))
     g = ciudad(v)
     if not ser or ser[-1][0] < t:
         ser.append(fila(t, v, o)); suma(hs, t, g)
     return {'t': int(t), 'ser': ser, 'gif': int(gif), 'la': round(N - (R0 + .5) * G, 4), 'lo': round(W + (C0 + .5) * G, 4), 'nr': NR, 'nc': NC,
             'u': cod(g), 'h': [[e, sorted(hs[e][0]), cod(hs[e][1])] for e in sorted(hs)]}
+
+
+def tormentas(carpeta):
+    import nubes
+    f = [os.path.join(carpeta, n) for n in ('nubes.json', 'acum.json')]
+    try:
+        A, B = [json.load(open(n)) for n in f]
+    except Exception:
+        A, B = {}, {}
+    # sin barridos recientes no hay movimiento que medir: se toman de la animación de 3 horas
+    if (not A.get('c') or BAR[-1][0] - A['t'] > 14 * 6e4) and len(BAR) < 5:
+        BAR.extend((t, *digitaliza(q)) for t, q in animacion())
+    for n, r in zip(f, nubes.calcula(A, B, BAR, IM[0], (X0, X1, Y0, Y1, (E - W) / G, (N - S) / G), COL)):
+        json.dump(r, open(n + '.tmp', 'w'), separators=(',', ':')); os.replace(n + '.tmp', n)
+        if 'g' in r:
+            print('tormentas: km/h, hacia, km²', r['g'], 'barridos', len(r['c']))
 
 
 if __name__ == '__main__':
@@ -141,3 +166,7 @@ if __name__ == '__main__':
     R = {'v': 1, 't': int(time.time() * 1000), 'radar': r}
     json.dump(R, open(sys.argv[2], 'w'), separators=(',', ':'))
     print('radar', dt.datetime.fromtimestamp(r['t'] / 1000 - 18000, dt.timezone.utc).strftime('%d %H:%M'), r['ser'][-1], 'filas', len(r['ser']), 'horas', [(dt.datetime.fromtimestamp(x[0] / 1000 - 18000, dt.timezone.utc).hour, len(x[1])) for x in r['h']])
+    try:
+        tormentas(os.path.dirname(os.path.abspath(sys.argv[1])))
+    except Exception:
+        traceback.print_exc()  # lo principal ya quedó escrito
