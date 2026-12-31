@@ -1,13 +1,15 @@
 """Lee las cifras oficiales de caudal en la ciudad de Piura (COER y PECHP), los avisos de evacuación
 y los titulares sobre los puentes, y escribe rio.json.
 
-El COER y el PECHP miden en el puente Sánchez Cerro y la presa Los Ejidos, pero no publican sus lecturas en un
-formato que se pueda leer solo: salen en comunicados que la prensa copia con hora y lugar. Aquí se leen esas notas.
-Una cifra solo se acepta si la nota la da junto con su hora y su lugar; las demás se dejan fuera.
+El COER y el PECHP miden en el puente Sánchez Cerro y la presa Los Ejidos. Hay dos caminos para leerlos:
+1. La cuenta del COER en X (@CoerPiuraRegion), que publica un reporte por hora. Se lee por la API oficial de X y solo
+   si existe X_BEARER_TOKEN (secreto del repositorio). Cuesta 0,005 dólares por publicación leída; ver TOPE_X.
+2. Las notas de prensa que copian sus comunicados. Una cifra solo se acepta si la nota la da junto con su hora y su
+   lugar; las demás se dejan fuera.
 Uso: python rio.py <rio.json anterior o inexistente> <salida> [todo]
 Con «todo» lee también RPP e Infobae, que son archivos más pesados. Solo usa la biblioteca estándar.
 """
-import datetime as dt, email.utils, html, json, re, sys, time, urllib.request
+import datetime as dt, email.utils, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 UA = {'User-Agent': 'Mozilla/5.0 (compatible; piura-aguas/1.0)'}
 LIMA = dt.timezone(dt.timedelta(hours=-5))
@@ -23,9 +25,12 @@ OTRO = re.compile(r'tambogrande|chulucanas|[ñn][áa]cara|eguiguren|chira|sullan
 NO = re.compile(r'podr[ií]a|prev[ée]|pron[óo]stic|se espera|estima|alcanzar[ií]a|llegar[ií]a|a partir de|desde los|establecid[oa] en|valor referencial|2017|2023|1998|1983|hist[óo]ric|capacidad|por encima|por debajo|supera(?:r)? en|diferencia|aument[óo] en|reducci[óo]n', re.I)
 
 
-def baja(u, t=25):
+CUENTA, MX, TOPE_X = 'CoerPiuraRegion', 'COER en X', 300  # TOPE_X: publicaciones por día, como mucho 1,50 dólares
+
+
+def baja(u, t=25, h=None):
     fin, o = time.monotonic() + t, []
-    with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=15) as r:
+    with urllib.request.urlopen(urllib.request.Request(u, headers=UA | (h or {})), timeout=15) as r:
         while b := r.read1(65536):
             o.append(b)
             if time.monotonic() > fin:
@@ -50,10 +55,13 @@ def frases(cuerpo):
 
 def lecturas(cuerpo, pub, url, medio):
     """Lecturas con caudal, hora y lugar en la misma frase. pub: fecha de publicación (Lima)."""
-    R = {}
-    for f0 in frases(cuerpo):
+    R, FR = {}, list(frases(cuerpo))
+    for i, f0 in enumerate(FR):
+        # «… alcanzó 1.955 m³/s en Los Ejidos. La medición corresponde a las 9:00 a. m. de este jueves…»
+        if i + 1 < len(FR) and not HORA.search(f0) and not Q.search(FR[i + 1]) and re.match(r'(?:La|Esta|Dicha|El|Este|Dicho) (?:medici[óo]n|lectura|cifra|registro|dato|reporte|caudal) (?:corresponde|se registr[óo]|fue \w+) a las? \d', FR[i + 1]):
+            f0 += ', ' + FR[i + 1]
         # «Proyecto Especial Chira Piura» es quien mide, no el río Chira
-        f0 = re.sub(r'(?:Proyecto\s+)?Especial\s+Chira[\s-]+Piura', 'PECHP', f0)
+        f0 = re.sub(r'(?:Proyecto\s+)?Especial\s+Chira[\s-]+Piura', 'PECHP', f0, flags=re.I)
         for f in re.split(r',?\s+mientras (?:que|tanto)\b|;|,\s+en tanto\b', f0):
             q = [(m.start(), m.end(), numero(m[1])) for m in Q.finditer(f)]
             h = [(m.start(), m.end(), int(m[1] or m[4]), int(m[2] or m[5] or 0), (m[3] or m[6] or '').lower().replace(' ', '').replace('.', '')) for m in HORA.finditer(f)]
@@ -144,6 +152,63 @@ def rss(u, medio):
         yield g(i, 'title'), g(i, 'content:encoded'), email.utils.parsedate_to_datetime(g(i, 'pubDate')).astimezone(LIMA), g(i, 'link').split('?')[0], medio
 
 
+def andina(vistas):
+    """Notas de Andina sobre el río o Piura que aún no se han leído, a partir de su índice de noticias."""
+    n = 0
+    for loc, cuando, tit in re.findall(r'<loc>([^<]+)</loc>.*?<news:publication_date>([^<]+)</news:publication_date><news:title>([^<]*)', baja('https://andina.pe/agencia/news-sitemap.xml'), re.S):
+        tit, pub, k = html.unescape(tit).strip(), dt.datetime.fromisoformat(cuando).astimezone(LIMA), re.search(r'-(\d+)\.aspx$', loc)
+        if not k or int(k[1]) in vistas or n >= 5 or time.time() - pub.timestamp() > 36 * 3600 or not re.search(r'piura', tit, re.I) or not re.search(r'r[ií]o|caudal|umbral|evacu|puente|inunda|desbord', tit, re.I):
+            continue
+        n, url = n + 1, urllib.parse.quote(html.unescape(loc), safe=':/%-')
+        s = re.sub(r'<!--.*?-->|<script\b.*?</script>', lambda m: '\x00' if ' DESCRIPCION ' in m[0] else '', baja(url), flags=re.S)
+        s = s.split('\x00', 1)[-1].split('(FIN)', 1)[0]
+        vistas.append(int(k[1]))
+        yield tit, ''.join(f'<p>{x}</p>' for x in re.split(r'</?(?:div|p|br|h2|h3|li|ul|blockquote)\b[^>]*>', s)), pub, url, 'Andina'
+
+
+def reporte(texto, pub, url):
+    """Reporte horario del COER en X: «Día: 26/12/2026 / Hora: 18:00 hrs / Puente Sánchez Cerro: 1310.0 m3/s ⬆️»."""
+    d = {tuple(map(int, x)) for x in re.findall(r'\b(\d{1,2})[/.-](\d{1,2})[/.-](20\d\d)\b', texto)}
+    h = set(re.findall(r'\b(\d{1,2}):(\d\d)(?:\s*([ap])\.?\s?m\b)?', texto, re.I))
+    if len(d) != 1 or len(h) != 1:
+        return []
+    (dd, mm, aa), (H, M, z) = next(iter(d)), next(iter(h))
+    H = int(H) + 12 if z.lower() == 'p' and int(H) < 12 else 0 if z.lower() == 'a' and int(H) == 12 else int(H)
+    try:
+        t = dt.datetime(aa, mm, dd, tzinfo=LIMA) + dt.timedelta(hours=H, minutes=int(M))
+    except ValueError:
+        return []
+    if H > 24 or not dt.timedelta(minutes=-15) <= pub - t <= dt.timedelta(hours=12):
+        return []  # fecha u hora mal escritas, o un reporte viejo vuelto a publicar
+    R = []
+    for l, n, v in re.findall(r'((?:puente|pte\.?|presa|r[ií]o)?[^\n:\d]*?(s[áa]nchez\s+cerro|ejidos|tambo\s?grande|chulucanas)[^\n:\d]*)[:\s]\s*([\d.,]*\d)\s*m\s?[³3]', texto, re.I):
+        q = numero(v) or (float(v.replace(',', '.')) if re.fullmatch(r'\d{1,2}(?:[.,]\d{1,2})?', v) else None)
+        if q is not None and 1 <= q <= 6000:
+            n = n.lower()
+            R.append({'t': int(t.timestamp() * 1000), 'q': round(q, 1), 'l': 'puente Sánchez Cerro' if 'cerro' in n else 'presa Los Ejidos' if 'ejidos' in n else 'Tambogrande' if 'tambo' in n else 'Chulucanas', 'o': 'COER', 'u': url, 'm': MX})
+    return R
+
+
+def equis(x, clave, ahora):
+    """Publicaciones nuevas del COER por la API oficial de X. x guarda el id de la cuenta, la última leída y el gasto del día."""
+    api = lambda r: json.loads(baja('https://api.x.com/2/' + r, 20, {'Authorization': 'Bearer ' + clave}))
+    hoy = dt.datetime.fromtimestamp(ahora / 1000, LIMA).strftime('%m-%d')
+    if x.get('d') != hoy:
+        x.update(d=hoy, n=0)
+    if x['n'] >= TOPE_X:
+        return
+    if not x.get('id'):
+        x['id'] = str(int(api('users/by/username/' + CUENTA)['data']['id']))
+    p = {'max_results': 100, 'exclude': 'retweets', 'post.fields': 'created_at,note_post'}
+    p |= {'since_id': x['s']} if x.get('s') else {'start_time': dt.datetime.fromtimestamp(ahora / 1000 - 86400, dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}
+    P = api(f"users/{x['id']}/tweets?" + urllib.parse.urlencode(p, safe=',:')).get('data') or []
+    x['n'] += len(P)
+    for y in P:
+        i = str(int(y['id']))
+        x['s'] = max(x.get('s') or '0', i, key=int)
+        yield html.unescape((y.get('note_post') or {}).get('text') or y['text']), dt.datetime.fromisoformat(y['created_at'].replace('Z', '+00:00')).astimezone(LIMA), f'https://x.com/{CUENTA}/status/{i}'
+
+
 def evacua(titulo, pub, url, medio):
     t = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', titulo))).strip()
     if re.search(r'evacu', t, re.I) and re.search(r'piura|castilla|catacaos|la arena|la uni[óo]n|cura mori|tall[áa]n', t, re.I) and not re.search(r'simulacro|clases|escolar', t, re.I):
@@ -161,9 +226,10 @@ def junta(ant, nuevas, ahora):
     R = {(x['t'], x['l']): x for x in ant if x['t'] > ahora - 120 * 36e5}
     for x in sorted(nuevas, key=lambda x: x['t']):
         k = (x['t'], x['l'])
-        if not ahora - 120 * 36e5 < x['t'] <= ahora + 3e5 or k in R:
+        # lo que publica el propio COER manda sobre la copia de la prensa
+        if not ahora - 120 * 36e5 < x['t'] <= ahora + 3e5 or k in R and not (x['m'] == MX != R[k]['m']):
             continue
-        c = min((y for y in R.values() if abs(y['t'] - x['t']) <= 8 * 36e5), key=lambda y: abs(y['t'] - x['t']), default=None)
+        c = min((y for y in R.values() if y is not R.get(k) and abs(y['t'] - x['t']) <= 8 * 36e5), key=lambda y: abs(y['t'] - x['t']), default=None)
         if c and not .5 <= x['q'] / c['q'] <= 2 and not any(y['u'] != x['u'] and y['t'] == x['t'] and y['q'] == x['q'] for y in nuevas):
             print('se deja fuera por salto:', x, file=sys.stderr)
             continue
@@ -177,7 +243,8 @@ def main(ent, sal, todo):
     except (OSError, ValueError):
         A = {}
     ahora, L, E, U, F = time.time() * 1000, [], [], {x['u']: x for x in A.get('pt') or []}, dict(A.get('f') or {})
-    P = [('El Tiempo', lambda: tiempo('per_page=40'))]
+    vistas = list(A.get('an') or [])
+    P = [('El Tiempo', lambda: tiempo('per_page=40')), ('Andina', lambda: andina(vistas))]
     if not A.get('l'):
         P.append(('El Tiempo', lambda: tiempo('per_page=60&search=caudal')))
     if todo:
@@ -186,7 +253,7 @@ def main(ent, sal, todo):
     for medio, lee in P:
         try:
             for titulo, cuerpo, pub, url, m in lee():
-                if not re.match(r'https://(?:[a-z]+\.)?(?:eltiempo|rpp|infobae)\.(?:pe|com)/', url):
+                if not re.match(r'https://(?:[a-z]+\.)?(?:eltiempo|rpp|infobae|andina)\.(?:pe|com)/', url):
                     continue
                 L += lecturas(cuerpo, pub, url, m) + tablas(cuerpo, pub, url, m)
                 if e := evacua(titulo, pub, url, m):
@@ -196,12 +263,32 @@ def main(ent, sal, todo):
             bien, F[medio] = bien + 1, int(ahora)
         except Exception as e:
             print(f'{medio}: {type(e).__name__} {e}', file=sys.stderr)
+    x, C = dict(A.get('x') or {}), []
+    if clave := os.environ.get('X_BEARER_TOKEN', '').strip():
+        try:
+            for texto, pub, url in equis(x, clave, ahora):
+                r = reporte(texto, pub, url)
+                L += [y for y in r if LUGAR.search(y['l'])]
+                C += [y for y in r if not LUGAR.search(y['l'])]
+                if not r:  # «COER Piura» firma todo: no basta para decir que habla de la ciudad
+                    corto = re.sub(r'https?://\S+|#', '', texto)
+                    corto = re.sub(r'COER\s*[-–]?\s*Piura(?:\s+informa)?|(?:Gobierno\s+)?Regi(?:[óo]n|onal)(?:\s+de)?\s+Piura', 'COER', corto, flags=re.I)
+                    corto = re.sub(r'^\W*COER\s*[:.,|-]+\s*|\s*\bCOER\W*$', '', re.sub(r'\s+', ' ', corto).strip())
+                    if e := evacua(corto, pub, url, MX):
+                        E.append(e)
+                    if e := puente(corto, pub, url, MX):
+                        U[url] = e
+            x['e'], bien, F[MX] = 0, bien + 1, int(ahora)
+        except Exception as e:
+            x['e'] = getattr(e, 'code', None) or type(e).__name__
+            print(f'{MX}: {x["e"]}', file=sys.stderr)
     if not bien:
         sys.exit(1)
     if A.get('ev'):
         E.append(A['ev'])
     E = sorted((e for e in E if ahora - 24 * 36e5 < e['t'] <= ahora + 3e5), key=lambda e: e['t'])
-    json.dump({'v': 1, 'rev': int(ahora), 'f': F, 'l': junta(A.get('l') or [], L, ahora), 'ev': E[-1] if E else None,
+    arriba = {(y['t'], y['l']): y for y in (A.get('a') or []) + C if y['t'] > ahora - 30 * 36e5}
+    json.dump({'v': 1, 'rev': int(ahora), 'f': F, 'an': vistas[-40:], 'x': x, 'a': sorted(arriba.values(), key=lambda y: y['t']), 'l': junta(A.get('l') or [], L, ahora), 'ev': E[-1] if E else None,
                'pt': sorted((x for x in U.values() if ahora - 72 * 36e5 < x['t'] <= ahora + 3e5), key=lambda x: -x['t'])[:3]}, open(sal, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 
 

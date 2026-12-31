@@ -31,7 +31,10 @@ El río se mide en dos puentes y no da lo mismo:
 - **COER y PECHP:** puente Sánchez Cerro y presa Los Ejidos. Con esta medida se declara la alerta.
 - **Senamhi:** puente Eguiguren, cada hora. En las 31 comparaciones de diciembre de 2026 con más de 600 m³/s marcó 12 % distinto en promedio, 29 veces por debajo.
 
-El COER y el PECHP no publican sus lecturas en un formato que se pueda leer solo. `vigia/rio.py` busca sus cifras en las notas de El Tiempo cada 4 minutos y en RPP e Infobae cada 12, y deja `rio.json` en la rama `datos`. Solo acepta una cifra si la nota la da con su hora y su lugar. Nadie tiene que escribirla en su teléfono.
+`vigia/rio.py` busca las cifras oficiales y deja `rio.json` en la rama `datos`. Nadie tiene que escribirlas en su teléfono. Hay dos caminos:
+
+- **Prensa (siempre activo):** El Tiempo y Andina cada 4 minutos, RPP e Infobae cada 12. Solo acepta una cifra si la nota la da con su hora y su lugar.
+- **La cuenta del COER en X (opcional):** [@CoerPiuraRegion](https://x.com/CoerPiuraRegion) publica un reporte por hora. Se lee cada 4 minutos por la API oficial de X, que cobra 0,005 dólares por publicación leída. Se activa al guardar la clave de la aplicación (Bearer Token) en Settings > Secrets and variables > Actions, con el nombre `X_BEARER_TOKEN`. Hay un tope propio de 300 publicaciones por día. En `rio.json`, `x.e` es 0 si funciona o el código del error si falla.
 
 Entre una lectura oficial y la siguiente, la página lleva la lectura del Senamhi a la medida del COER. Probado dejando fuera cada día, se aparta 2 % en las primeras 4 horas, 3 % hasta las 12 y 5 % hasta las 26. La alerta es la más grave entre lo estimado ahora, lo último oficial (6 horas) y lo último del Senamhi.
 

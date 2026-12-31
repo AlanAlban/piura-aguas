@@ -41,6 +41,8 @@ jobs:
           # tras subir un cambio el primer turno es corto, para comprobar enseguida que lanza el siguiente
           MIN: ${{ github.event_name == 'push' && 10 || 330 }}
           REMOTO: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+          # opcional: clave de la API de X para leer la cuenta del COER; sin ella se usa solo la prensa
+          X_BEARER_TOKEN: ${{ secrets.X_BEARER_TOKEN }}
         run: bash vigia/turno.sh
       - name: Lanzar el turno siguiente
         if: ${{ !cancelled() && steps.turno.outputs.sigue != 'no' }}
