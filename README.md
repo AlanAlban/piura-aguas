@@ -17,7 +17,8 @@ Todo está en `index.html`, sin servidor propio; las dos imágenes Sentinel-2 es
 - [Radar de lluvia de la Universidad de Piura](https://ecrmm.udep.edu.pe/Radar/lluvia.html): es lo primero que se carga al entrar. Se renueva cada 4 minutos, o cada 2 con la capa abierta.
 - Avisos oficiales de lluvia del Senamhi, vía el Observatorio
 - Tormentas GOES-19 (NOAA)
-- Pronóstico de lluvia de [Open-Meteo](https://open-meteo.com/) y, de respaldo, de [MET Norway](https://api.met.no/) (CC BY 4.0)
+- Pronóstico para toda la región (`region/clima.py`): IFS y AIFS de [ECMWF](https://www.ecmwf.int/en/forecasts/datasets/open-data) (CC BY 4.0) y GFS de la NOAA. Lluvia, viento, temperatura y humedad por hora.
+- De respaldo, el pronóstico de lluvia de [Open-Meteo](https://open-meteo.com/) y el de [MET Norway](https://api.met.no/) (CC BY 4.0)
 - Caudal modelado GloFAS (Copernicus) y agua vista por satélite, NASA GIBS (OPERA, VIIRS, IMERG)
 
 La inundación se calcula en el navegador con un modelo hidráulico 2D sobre una malla de 30 m, en WebAssembly (`src/inun.c`). Si el navegador no lo admite, usa la misma versión en JavaScript, más lenta.
@@ -69,7 +70,11 @@ Los cierres están en `puentes.json`. Para cambiar uno, edita ese archivo en Git
 - En la crecida del 27 al 30 de diciembre de 2026, mayor que las anteriores, no mejora esa suposición.
 - Lluvia por zonas: cada cuenca usa la lluvia de su celda de 1 km. El radar de la UDEP da el reparto y los pluviómetros la cantidad, hora por hora; sin radar se interpolan los tres pluviómetros. Al esconder un pluviómetro y estimarlo con los otros dos, el error cuadrático medio bajó de 12,4 a 6,9 mm por hora, pero son solo 9 comparaciones, de la noche del 30 de diciembre de 2026.
 - El agua que rebosa de una cuenca a otra se calcula como si las dos recibieran la misma lluvia, y la lluvia prevista solo distingue cuatro sectores.
-- Lluvia: el modelo usado falló en promedio 15 mm por día frente a los pluviómetros, del 22 al 30 de diciembre de 2026. La hora de fin es prudente: en esos días la lluvia siempre paró antes.
+- El color del radar en el mapa va sin ajustar; las cifras van ajustadas con los pluviómetros.
+- Lluvia a 2 horas: el radar movido según el rumbo medido de las tormentas (`src/nubes.js`), mezclado con los modelos. Los pesos salen de 4 tramos de 3 horas del 30 y 31 de diciembre de 2026; son pocos. Desde una hora falla menos que dejar las nubes quietas.
+- Lluvia a 6 horas en la ciudad: error medio de 8,9 mm con días no usados en el ajuste (11,3 sin corregir); correlación de 0,66. En el resto de la región, 6,0 mm (8,4 sin corregir), con correlación de solo 0,29.
+- Lluvia a 24 horas en la ciudad: error medio de 25 mm con los factores usados, igual que sin corregir, y de 32 con días no usados en el ajuste; la media medida fue de 37. Por eso se muestra un margen. Son 50 casos del 21 al 31 de diciembre de 2026.
+- La hora de fin de la lluvia no se ha comprobado aparte con el modelo nuevo.
 - Cuencas ciegas, con la imagen Sentinel-2 del 26 de diciembre de 2026 (12 horas después de unos 40 mm; cerca del 40 % de la ciudad estaba bajo nubes): el 82 % de las 51 lagunas de 0,2 ha o más cae donde el modelo marca agua, frente a 24 % al azar. De las cuencas de 1 ha o más, el 24 % tenía agua visible, frente a 10 % al azar; de las menores, 9 % frente a 6 %, y por eso quedan ocultas si nada de este mes las respalda.
 - Profundidad: corregida por zona con diez alturas de prensa del 26 de noviembre al 30 de diciembre de 2026 (`aj` en `src/data.json`). Factores: El Chilcal 1,26; 4 de Octubre 1,18; Ignacio Merino 1,05; noroeste 1,75. Prueba con fechas no usadas: El Chilcal, ajustado con el 4 de diciembre, da 2,04 m el 11 (reportaron 2; sin ajuste, 1,60); Ignacio Merino, ajustado con el 26 de noviembre, da 1,79 el 11 de diciembre (1,80) y 1,67 el 23 (2,10). Un factor general para toda la ciudad no mejora los lugares que no usa (24 % de error frente a 27 %), así que fuera de esas zonas no se toca.
 - Drenaje: vida media de 24 horas, supuesta; 48 en el noroeste, medida con las imágenes del 26 y 28 de diciembre (5 a 7 lagunas).

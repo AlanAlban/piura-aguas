@@ -13,6 +13,8 @@ const OBS=(()=>{const H=36e5,B='https://observatoriopiura.org/data/',ID={P:'2105
         const p=new Map(),c=Object.keys(GC).find(k=>Math.abs(GC[k][0]-r.lat)+Math.abs(GC[k][1]-r.lon)<.002);for(const a of hi[c]||[])if(a[0]>o.gen-126*H)p.set(a[0],a[1]);for(const a of r.series_24h||[])if(ok(a[1],250))p.set(T(a[0]),a[1]);
         o.g.push({n:tx(r.name),d:tx(r.district),la:r.lat,lo:r.lon,p:[...p].sort((a,b)=>a[0]-b[0]),day})}
       else if(ok(r.sum_24h_mm,700)&&r.basin==='Piura')o.up.push([tx(r.name),r.lat,r.lon,r.sum_24h_mm])}
+    // todos los pluviómetros: n nombre, d distrito, h última hora, t su hora, s suma de 24 h (-1 si faltan más de 4 horas)
+    o.pl=(d.rain_now||[]).map(r=>{const L=(r.series_24h||[]).filter(a=>ok(a[1],250)),u=L.at(-1);return u&&typeof r.lat==='number'&&typeof r.lon==='number'?{n:tx(r.name),d:tx(r.district),la:r.lat,lo:r.lon,h:u[1],t:T(u[0]),s:L.length>=20&&ok(r.sum_24h_mm,700)?r.sum_24h_mm:-1}:null}).filter(p=>p&&p.t>0);
     const a=(d.rain_warning_areas||[]).find(x=>x.places);if(a){const v=Math.max(+a.places.piura||0,+a.places.castilla||0);if(v>0&&v<5)o.lv=[v,tx(a.date,10)]}
     const MS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],fe=t=>{const m=/(\d{1,2}) de ([a-zñ]+) de (\d{4}) a las (\d\d):(\d\d)/i.exec(t||''),k=m?MS.indexOf(m[2].toLowerCase().replace('setiembre','septiembre')):-1;return k<0?NaN:Date.UTC(+m[3],k,+m[1],+m[4]+5,+m[5])};
     for(const w of d.weather_warnings||[])if(/PRECIPIT|LLUVIA/i.test(w.title||'')&&[2,3,4].includes(w.level_code)&&Number.isInteger(w.number)){const a=fe(w.start),b=fe(w.end);if(b>a&&(!o.sl||w.level_code>o.sl[1]))o.sl=[w.number,w.level_code,a,b]}
