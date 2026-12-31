@@ -64,7 +64,7 @@ Los cierres están en `puentes.json`. Para cambiar uno, edita ese archivo en Git
 - Los rayos salen de un satélite: margen de unos 5 km, no distingue si tocaron tierra y no los ve todos (la NOAA midió que detecta cerca del 85 %). Cuentan como «en ciudad» los destellos cuya luz llegó a menos de 8 km del centro.
 - No encontramos una fuente en vivo de cierres de puentes: se muestra lo que publica la prensa, con su fecha.
 - No hay una fuente pública en vivo de cortes de luz: se muestran reportes de prensa con su fecha y las marcas que cada quien guarda en su dispositivo.
-- El radar de la UDEP lo lee un proceso de GitHub Actions (`vigia/`), que deja las cifras en la rama `datos`. GitHub puede retrasarlo varios minutos. Para apagarlo: Actions, vigia, Disable workflow.
+- El radar de la UDEP lo lee un proceso de GitHub Actions (`vigia/`), que deja las cifras en la rama `datos`. Funciona sin parar: cada turno dura unas 5 horas y media, revisa cada 2 minutos si hay un barrido nuevo y al terminar lanza el siguiente. Se apaga solo al acabar el 7 de enero de 2027; para cambiar la fecha, edita `FIN` en `.github/workflows/vigia.yml`. Para apagarlo antes: Actions, vigia, Disable workflow (se detiene en unos 2 minutos). Si GitHub corta un turno, vuelve a lanzarlo con Run workflow; hay un respaldo cada hora, pero GitHub no garantiza sus tareas programadas.
 - La malla no ve muros, sacos de arena ni motobombas.
 
 ## Reconstruir

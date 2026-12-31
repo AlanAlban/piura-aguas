@@ -2,6 +2,7 @@
 
 El radar solo se publica como imagen: aquí cada color se convierte en mm/h según su propia leyenda.
 Uso: python vivo.py <vivo.json anterior o inexistente> <salida>
+Sale con 3, sin escribir nada, si no hay un barrido más nuevo que el anterior.
 """
 import base64, datetime as dt, email.utils, io, json, sys, time, urllib.request
 import numpy as np
@@ -92,12 +93,14 @@ def hora(h, atraso):
 
 
 def radar(ant):
+    ant = ant or {}
+    u = ant['ser'][-1][0] if ant.get('ser') and ant.get('h') else 0
+    # primero se pide solo la hora de la imagen (2 bytes); se descarga si es nueva
+    if u and hora(get(UDEP + 'live/radar.webp', 1)[1], 210) <= u:
+        return None
     b, h = get(UDEP + 'live/radar.webp')
     t = hora(h, 210)  # la imagen se publica unos 3,5 min después del barrido
-    ant = ant or {}
     ser = [x for x in ant.get('ser', []) if x[0] > t - 8 * 36e5]
-    if ser and ser[-1][0] >= t and ant.get('h'):
-        return ant
     hs = {int(e): (k, dec(b)) for e, k, b in ant.get('h', []) if e > t - 72 * 36e5}
     # tras un hueco, o si a una hora ya cerrada le faltan barridos, se recupera con la animación de 3 horas (cuadros de 2 min)
     e0 = t // 36e5 * 36e5
@@ -132,7 +135,9 @@ if __name__ == '__main__':
         A = json.load(open(sys.argv[1]))
     except Exception:
         A = {}
-    R = {'v': 1, 't': int(time.time() * 1000), 'radar': radar(A.get('radar'))}
+    r = radar(A.get('radar'))
+    if not r:
+        sys.exit(3)
+    R = {'v': 1, 't': int(time.time() * 1000), 'radar': r}
     json.dump(R, open(sys.argv[2], 'w'), separators=(',', ':'))
-    r = R['radar']
     print('radar', dt.datetime.fromtimestamp(r['t'] / 1000 - 18000, dt.timezone.utc).strftime('%d %H:%M'), r['ser'][-1], 'filas', len(r['ser']), 'horas', [(dt.datetime.fromtimestamp(x[0] / 1000 - 18000, dt.timezone.utc).hour, len(x[1])) for x in r['h']])
