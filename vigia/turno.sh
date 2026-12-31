@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Un turno del lector: mira el radar cada PASO segundos durante MIN minutos y publica cada barrido nuevo en la rama "datos".
+# Un turno del lector: mira el radar cada PASO segundos durante MIN minutos y publica cada barrido nuevo en la rama "datos"
+# (vivo.json). Cada dos vueltas busca además cifras oficiales nuevas del caudal del río (rio.json).
 # Termina antes si llega FIN o si se desactiva el flujo vigia en GitHub. Lo llama .github/workflows/vigia.yml.
 # Deja sigue=si en GITHUB_OUTPUT cuando corresponde lanzar otro turno.
 set -u
@@ -13,20 +14,32 @@ git config user.name vigia; git config user.email vigia@users.noreply.github.com
 git remote add o "$REMOTO"
 for i in 1 2 3; do timeout 60 git fetch -q --depth 1 o datos && break; sleep $((i * 3)); done
 git show FETCH_HEAD:vivo.json > vivo.json || rm -f vivo.json
+git show FETCH_HEAD:rio.json > rio.json 2> /dev/null || rm -f rio.json
 
 publica() {  # una sola confirmación, sin historial
-  git add vivo.json && timeout 60 git push -q -f o "$(git commit-tree "$(git write-tree)" -m datos)":refs/heads/datos
+  for a in vivo.json rio.json; do [ ! -f $a ] || git add $a; done
+  timeout 60 git push -q -f o "$(git commit-tree "$(git write-tree)" -m datos)":refs/heads/datos
 }
 
-debe=0
+debe=0; v=0
+sube() {
+  [ $debe = 1 ] || return 0
+  if publica; then debe=0; echo "$(date -u +%T) publicado $1"
+  else echo "$(date -u +%T) no se pudo publicar; se reintenta"; fi
+}
 while :; do
   timeout 100 python3 "$AQUI/vivo.py" vivo.json nuevo.json 2> fallo.txt; r=$?
   if [ $r = 0 ]; then mv nuevo.json vivo.json; debe=1
   elif [ $r != 3 ]; then echo "$(date -u +%T) no se pudo leer ($r): $(tail -n 1 fallo.txt)"; fi
-  if [ $debe = 1 ]; then
-    if publica; then debe=0; echo "$(date -u +%T) publicado"
-    else echo "$(date -u +%T) no se pudo publicar; se reintenta"; fi
+  sube radar
+  # el caudal va después y con tiempo límite: si la prensa no responde, el radar sigue igual
+  if [ $((v % 2)) = 0 ]; then
+    if timeout 50 python3 "$AQUI/rio.py" rio.json rio.nuevo $([ $((v % 6)) = 0 ] && echo todo) 2> fallo.txt; then mv rio.nuevo rio.json; debe=1
+    else echo "$(date -u +%T) sin lectura del caudal oficial"; fi
+    [ ! -s fallo.txt ] || tail -n 3 fallo.txt
+    sube caudal
   fi
+  v=$((v + 1))
   n=$(date +%s)
   if [ "$n" -ge "$fin" ]; then echo "Llegó la fecha de término: $FIN"; sigue=no; break; fi
   case "$(timeout 30 gh api "repos/$REPO/actions/workflows/vigia.yml" --jq .state 2> /dev/null)" in
