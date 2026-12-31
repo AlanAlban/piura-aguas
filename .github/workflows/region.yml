@@ -12,6 +12,7 @@ on:
     - cron: '11,41 * * * *'
 permissions:
   contents: write
+  actions: write # para volver a lanzar vigia si se detuvo
 concurrency:
   group: region
 env:
@@ -46,3 +47,17 @@ jobs:
           git add ./*.json
           c=$(git commit-tree "$(git write-tree)" -m region)
           for i in 1 2 3; do git push -q -f o "$c":refs/heads/region && exit 0; sleep $((i * 5)); done; exit 1
+      - name: Revivir vigia si no hay ningún turno en marcha
+        if: ${{ !cancelled() && steps.fecha.outputs.sigue == 'si' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # entre un turno y el siguiente pasan unos segundos: se mira dos veces antes de lanzar otro
+          for i in 1 2; do
+            n=$(gh run list -R "$REPO" -w vigia.yml -L 30 --json event,status --jq '[.[] | select(.event != "schedule" and .status != "completed")] | length') || exit 0
+            echo "turnos de vigia en marcha o en espera: $n"
+            [ "$n" = 0 ] || exit 0
+            sleep 25
+          done
+          gh workflow run vigia.yml -R "$REPO" --ref main || echo 'vigia está desactivado o no se pudo lanzar'

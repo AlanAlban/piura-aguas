@@ -10,8 +10,9 @@ on:
     branches: [main]
     paths: ['vigia/**', '.github/workflows/vigia.yml']
   schedule:
-    # respaldo: si no hay ningún turno en marcha, lanza uno
-    - cron: '23 * * * *'
+    # respaldo: si no hay ningún turno en marcha, lanza uno. Varias veces por hora porque GitHub se salta muchas;
+    # region.yml hace la misma comprobación
+    - cron: '3,23,43 * * * *'
 permissions:
   contents: write
   actions: write # para lanzar el turno siguiente y el cálculo regional
