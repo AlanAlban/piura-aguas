@@ -1,21 +1,38 @@
 # Piura: río y cuencas ciegas en vivo
 
-Mapa del caudal del río Piura, los empozamientos por lluvia en las cuencas ciegas y el recorrido estimado de un desborde.
+Mapa de la lluvia, los rayos, el caudal del río Piura, los empozamientos en las cuencas ciegas y el recorrido estimado de un desborde.
+
+En línea: https://alanalban.github.io/piura-aguas/
 
 **No es una fuente oficial.** Las alertas y las órdenes de evacuación las dan el COER Piura, el Senamhi y tu municipalidad. Defensa Civil: 115. Bomberos: 116.
 
 ## Cómo funciona
 
-Todo está en `index.html`, un solo archivo sin servidor propio. El navegador consulta cada 10 minutos:
+Todo está en `index.html`, sin servidor propio; las dos imágenes Sentinel-2 están en `img/` y solo se cargan al pedirlas. El navegador consulta cada 10 minutos, y los rayos cada minuto:
 
 - Caudal por hora del Senamhi, por tres vías: su API pública, el [Observatorio Río Piura](https://observatoriopiura.org/) (CC BY 4.0) y la copia de este en GitHub. Si fallan, queda la última lectura guardada, con su hora.
 - Lluvia por hora de tres pluviómetros del Senamhi, vía el Observatorio
+- Estaciones de lluvia de la Universidad de Piura. La de Piura se descarta sola cuando marca 0 mientras los pluviómetros del Senamhi miden lluvia.
+- Rayos del detector GLM de GOES-19 (NOAA)
 - [Radar de lluvia de la Universidad de Piura](https://ecrmm.udep.edu.pe/Radar/lluvia.html), cada 2 minutos mientras la capa está abierta
 - Tormentas GOES-19 (NOAA)
 - Pronóstico de lluvia de [Open-Meteo](https://open-meteo.com/) y, de respaldo, de [MET Norway](https://api.met.no/) (CC BY 4.0)
 - Caudal modelado GloFAS (Copernicus) y agua vista por satélite, NASA GIBS (OPERA, VIIRS, IMERG)
 
-La inundación se calcula en el navegador con un modelo hidráulico 2D sobre una malla de 30 m.
+La inundación se calcula en el navegador con un modelo hidráulico 2D sobre una malla de 30 m, en WebAssembly (`src/inun.c`). Si el navegador no lo admite, usa la misma versión en JavaScript, más lenta.
+
+La ubicación se pide con permiso, se queda en el dispositivo y no se envía a ningún servidor.
+
+## Clases de lluvia
+
+| Clase | mm por hora |
+|---|---|
+| Ligera | menos de 2,5 |
+| Moderada | 2,5 a 7,6 |
+| Fuerte | 7,6 a 15 |
+| Extrema | más de 15 |
+
+Los cortes son los del mapa de lluvia en tiempo real del Senamhi y los nombres siguen sus avisos a muy corto plazo. La correspondencia entre unos y otros es nuestra: no encontramos una tabla oficial que los una.
 
 ## Qué se puede ajustar
 
@@ -29,6 +46,7 @@ La inundación se calcula en el navegador con un modelo hidráulico 2D sobre una
 
 - Río a 12 horas: error medio de 131 m³/s en crecidas que el ajuste no vio, frente a 200 si se supone que nada cambia. A 24 horas, 177 frente a 292.
 - En la crecida del 27 al 30 de diciembre de 2026, mayor que las anteriores, no mejora esa suposición.
+- Lluvia: el modelo usado falló en promedio 15 mm por día frente a los pluviómetros, del 22 al 30 de diciembre de 2026. La hora de fin es prudente: en esos días la lluvia siempre paró antes.
 - Desborde de 2017: calle Lima 1,7 m (hubo 1,5 en el centro), mercado de Castilla 0,8 (hubo 1,2), UNP 1,1 (hubo 1,2).
 
 ## Límites
@@ -36,13 +54,17 @@ La inundación se calcula en el navegador con un modelo hidráulico 2D sobre una
 - El pronóstico del río no cuenta la lluvia que aún no cae.
 - El centro de Catacaos sale seco con el caudal de 2017, y tuvo 1,8 m de agua. La Plaza de Armas da 0,5 m, menos que lo real.
 - La posición de los muros rotos en 2017 es aproximada.
-- El radar se muestra, pero su servidor no permite leer los valores: no entra solo en el cálculo.
+- Los rayos tienen un margen de unos 5 km y el satélite no distingue si tocaron tierra.
+- No hay una fuente pública en vivo de cortes de luz: se muestran reportes de prensa con su fecha y las marcas que cada quien guarda en su dispositivo.
+- El radar de la UDEP se muestra, pero su servidor no permite leer los valores: no entra solo en el cálculo.
 - La malla no ve muros, sacos de arena ni motobombas.
 
 ## Reconstruir
 
 ```
 cd src && python3 build.py
+# solo si cambias inun.c:
+clang --target=wasm32 -O3 -ffast-math -msimd128 -mbulk-memory -fno-builtin-memset -nostdlib -Wl,--no-entry -Wl,-z,stack-size=65536 -o inun.wasm inun.c
 ```
 
 ## Datos y atribución
