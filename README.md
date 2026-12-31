@@ -8,7 +8,7 @@ En línea: https://alanalban.github.io/piura-aguas/
 
 ## Cómo funciona
 
-Todo está en `index.html`, sin servidor propio; las dos imágenes Sentinel-2 están en `img/` y solo se cargan al pedirlas. El navegador consulta cada 10 minutos, y los rayos cada minuto:
+Todo está en `index.html`, sin servidor propio; las dos imágenes Sentinel-2 están en `img/` y solo se cargan al pedirlas. El navegador consulta cada 10 minutos, y los rayos cada 30 segundos:
 
 - Caudal por hora del Senamhi, por tres vías: su API pública, el [Observatorio Río Piura](https://observatoriopiura.org/) (CC BY 4.0) y la copia de este en GitHub. Si fallan, queda la última lectura guardada, con su hora.
 - Lluvia por hora de tres pluviómetros del Senamhi, vía el Observatorio
@@ -51,6 +51,8 @@ Los cierres están en `puentes.json`. Para cambiar uno, edita ese archivo en Git
 
 - Río a 12 horas: error medio de 131 m³/s en crecidas que el ajuste no vio, frente a 200 si se supone que nada cambia. A 24 horas, 177 frente a 292.
 - En la crecida del 27 al 30 de diciembre de 2026, mayor que las anteriores, no mejora esa suposición.
+- Lluvia por zonas: cada cuenca usa la lluvia de su celda de 1 km. El radar de la UDEP da el reparto y los pluviómetros la cantidad, hora por hora; sin radar se interpolan los tres pluviómetros. Al esconder un pluviómetro y estimarlo con los otros dos, el error cuadrático medio bajó de 12,4 a 6,9 mm por hora, pero son solo 9 comparaciones, de la noche del 30 de diciembre de 2026.
+- El agua que rebosa de una cuenca a otra se calcula como si las dos recibieran la misma lluvia, y la lluvia prevista solo distingue cuatro sectores.
 - Lluvia: el modelo usado falló en promedio 15 mm por día frente a los pluviómetros, del 22 al 30 de diciembre de 2026. La hora de fin es prudente: en esos días la lluvia siempre paró antes.
 - Desborde de 2017: calle Lima 1,7 m (hubo 1,5 en el centro), mercado de Castilla 0,8 (hubo 1,2), UNP 1,1 (hubo 1,2).
 
@@ -59,7 +61,7 @@ Los cierres están en `puentes.json`. Para cambiar uno, edita ese archivo en Git
 - El pronóstico del río no cuenta la lluvia que aún no cae.
 - El centro de Catacaos sale seco con el caudal de 2017, y tuvo 1,8 m de agua. La Plaza de Armas da 0,5 m, menos que lo real.
 - La posición de los muros rotos en 2017 es aproximada.
-- Los rayos tienen un margen de unos 5 km y el satélite no distingue si tocaron tierra.
+- Los rayos salen de un satélite: margen de unos 5 km, no distingue si tocaron tierra y no los ve todos (la NOAA midió que detecta cerca del 85 %). Cuentan como «en ciudad» los destellos cuya luz llegó a menos de 8 km del centro.
 - No encontramos una fuente en vivo de cierres de puentes: se muestra lo que publica la prensa, con su fecha.
 - No hay una fuente pública en vivo de cortes de luz: se muestran reportes de prensa con su fecha y las marcas que cada quien guarda en su dispositivo.
 - El radar de la UDEP lo lee un proceso de GitHub Actions (`vigia/`), que deja las cifras en la rama `datos`. GitHub puede retrasarlo varios minutos. Para apagarlo: Actions, vigia, Disable workflow.

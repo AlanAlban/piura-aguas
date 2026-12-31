@@ -88,3 +88,6 @@ aside,#app.full aside{inset:calc(var(--tp,140px) + 90px) auto 12px 12px;width:va
 #key,#app.open #key{display:block;inset-inline-start:calc(var(--col) + 24px);bottom:calc(var(--dk,140px) + 22px)}#kC{display:block}#mini,#app.open #mini,#app.pp #mini{display:block;--m:150px;top:12px;inset-inline-start:calc(var(--col) + 24px)}#map:has(#radw:not([hidden])) #mini{display:none}
 .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group{display:block}#av{inset-inline:calc(var(--col) + 24px) 12px;bottom:calc(var(--dk,140px) + 110px)}}
 #lay:has(#lB:not([hidden])) #quick{flex-direction:row}#lay:has(#lB:not([hidden])) #quick button{flex:1;min-width:0}#lay:has(#lB:not([hidden])) #quick #lT{border-top:0;border-radius:8px;background:var(--soft)}
+#zn{width:100%;border-collapse:collapse;font-size:15px}#zn td,#zn th{padding:8px 0;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-weight:500}#zn td:first-child{text-align:left;white-space:normal;font-weight:400;padding-right:8px}#zn th{font-weight:400;font-size:13px;color:var(--mut)}#zn th small{display:block;font-size:12px}#zn .dot{margin-right:6px}#zn th+th,#zn td+td{padding-left:12px}
+@media(max-width:860px){#app.pp #key{display:none}}
+.maplibregl-popup{z-index:5}

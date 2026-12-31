@@ -3,7 +3,7 @@
 El radar solo se publica como imagen: aquí cada color se convierte en mm/h según su propia leyenda.
 Uso: python vivo.py <vivo.json anterior o inexistente> <salida>
 """
-import datetime as dt, email.utils, io, json, sys, time, urllib.request
+import base64, datetime as dt, email.utils, io, json, sys, time, urllib.request
 import numpy as np
 from PIL import Image, ImageSequence
 
@@ -18,6 +18,8 @@ MM = np.array([0, .32, 2.2, 7.1, 14.1, 31.6, 70.7, 141.4])
 ESQ = [(-5.14, -80.69), (-5.14, -80.59), (-5.26, -80.69), (-5.26, -80.59)]  # cuatro puntos alrededor de la ciudad
 PLU = [(-5.19323, -80.62098), (-5.17528, -80.61654), (-5.24619, -80.68425)]  # pluviómetros del Senamhi
 CIUDAD = (-5.195, -80.632)
+# cuadrícula de 1 km sobre la ciudad: primera fila y columna, y tamaño
+R0, C0, NR, NC = 57, 55, 19, 18
 
 
 def get(u, n=0):
@@ -62,6 +64,29 @@ def fila(t, v, o):
             u(float(v[r - 6:r + 9, c - 6:c + 5].max())), round(100 * float((o[r - 6:r + 9, c - 6:c + 5] > .12).mean()))]
 
 
+def ciudad(v):
+    """Celdas de la ciudad, cada una promediada con sus cuatro vecinas"""
+    a = v[R0 - 1:R0 + NR + 1, C0 - 1:C0 + NC + 1]
+    return (a[1:-1, 1:-1] + a[:-2, 1:-1] + a[2:, 1:-1] + a[1:-1, :-2] + a[1:-1, 2:]) / 5
+
+
+# un byte por celda: 20 veces la raíz de los mm/h (error menor de 0,3 mm/h con 30 mm/h)
+cod = lambda g: base64.b64encode(np.clip(np.rint(20 * np.sqrt(g)), 0, 255).astype(np.uint8).tobytes()).decode()
+dec = lambda b: (np.frombuffer(base64.b64decode(b), np.uint8).reshape(NR, NC) / 20.) ** 2
+
+
+def suma(hs, t, g):
+    """Añade un barrido a la media de su hora: {fin de la hora: ([minutos leídos], media)}"""
+    e = int(-(-t // 36e5) * 36e5); m = int((t - e + 36e5) // 6e4); k, a = hs.get(e, ([], 0))
+    if m not in k:
+        hs[e] = (k + [m], (a * len(k) + g) / (len(k) + 1))
+
+
+def hueco(k):
+    k = [0] + sorted(k) + [60]
+    return max(b - a for a, b in zip(k, k[1:]))
+
+
 def hora(h, atraso):
     return (email.utils.parsedate_to_datetime(h['Last-Modified']).timestamp() - atraso) // 60 * 60000
 
@@ -69,22 +94,37 @@ def hora(h, atraso):
 def radar(ant):
     b, h = get(UDEP + 'live/radar.webp')
     t = hora(h, 210)  # la imagen se publica unos 3,5 min después del barrido
-    ser = [x for x in (ant or {}).get('ser', []) if x[0] > t - 8 * 36e5]
-    if ser and ser[-1][0] >= t:
+    ant = ant or {}
+    ser = [x for x in ant.get('ser', []) if x[0] > t - 8 * 36e5]
+    if ser and ser[-1][0] >= t and ant.get('h'):
         return ant
-    if not ser or t - ser[-1][0] > 45 * 6e4:  # tras un hueco, se recupera con la animación de 3 horas (cuadros de 2 min)
+    hs = {int(e): (k, dec(b)) for e, k, b in ant.get('h', []) if e > t - 72 * 36e5}
+    # tras un hueco, o si a una hora ya cerrada le faltan barridos, se recupera con la animación de 3 horas (cuadros de 2 min)
+    e0 = t // 36e5 * 36e5
+    falta = [e for e in (e0, e0 - 36e5) if e < t - 5 * 6e4 and e - 36e5 > t - 172 * 6e4 and hueco(hs.get(int(e), ([],))[0]) > 14]
+    gif = ant.get('gif', 0)
+    if not ser or t - ser[-1][0] > 45 * 6e4 or (falta and t - gif > 25 * 6e4):
         try:
             b3, h3 = get(UDEP + 'lluvia_3h/3h.gif')
-            im = Image.open(io.BytesIO(b3)); n = im.n_frames; t3 = hora(h3, 240); u = ser[-1][0] if ser else 0
+            im = Image.open(io.BytesIO(b3)); n = im.n_frames; t3 = hora(h3, 240); u = ser[-1][0] if ser else 0; nuevo = {}
             for i, f in enumerate(ImageSequence.Iterator(im)):
                 ti = t3 - (n - 1 - i) * 12e4
-                if i % 3 == (n - 1) % 3 and u < ti < t:
-                    ser.append(fila(ti, *digitaliza(f)))
+                if i % 2 == (n - 1) % 2:
+                    v, o = digitaliza(f); suma(nuevo, ti, ciudad(v))
+                    if u < ti < t:
+                        ser.append(fila(ti, v, o))
+            for e, x in nuevo.items():
+                if hueco(x[0]) < hueco(hs.get(e, ([],))[0]):
+                    hs[e] = x
+            gif = t
         except Exception as e:
             print('animación:', e)
     v, o = digitaliza(Image.open(io.BytesIO(b)))
-    ser.append(fila(t, v, o))
-    return {'t': int(t), 'ser': ser}
+    g = ciudad(v)
+    if not ser or ser[-1][0] < t:
+        ser.append(fila(t, v, o)); suma(hs, t, g)
+    return {'t': int(t), 'ser': ser, 'gif': int(gif), 'la': round(N - (R0 + .5) * G, 4), 'lo': round(W + (C0 + .5) * G, 4), 'nr': NR, 'nc': NC,
+            'u': cod(g), 'h': [[e, sorted(hs[e][0]), cod(hs[e][1])] for e in sorted(hs)]}
 
 
 if __name__ == '__main__':
@@ -95,4 +135,4 @@ if __name__ == '__main__':
     R = {'v': 1, 't': int(time.time() * 1000), 'radar': radar(A.get('radar'))}
     json.dump(R, open(sys.argv[2], 'w'), separators=(',', ':'))
     r = R['radar']
-    print('radar', dt.datetime.fromtimestamp(r['t'] / 1000 - 18000, dt.timezone.utc).strftime('%d %H:%M'), r['ser'][-1], 'filas', len(r['ser']))
+    print('radar', dt.datetime.fromtimestamp(r['t'] / 1000 - 18000, dt.timezone.utc).strftime('%d %H:%M'), r['ser'][-1], 'filas', len(r['ser']), 'horas', [(dt.datetime.fromtimestamp(x[0] / 1000 - 18000, dt.timezone.utc).hour, len(x[1])) for x in r['h']])
