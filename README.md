@@ -103,6 +103,15 @@ Botón «Región» del mapa, o el enlace directo `#region`. Está en `region/` y
 
 **La Sutran.** Su mapa de alertas bloquea la lectura automática, así que se enlaza y no se copia.
 
+## Zonas que se empozan en los distritos
+
+Mismo método que la ciudad, en 158 zonas pobladas: relieve Copernicus de 30 m sin edificios (1,26 millones, Overture), simulación 2D de 10 a 300 mm y diez curvas de agua por celda.
+
+- `region/z/zonas.json`: las zonas. `region/z/<fila>_<columna>.json`: cuadros de 240 x 240 celdas. Se descargan solo al mirar fuera de la ciudad.
+- `leer.py` guarda 7 días de los 33 pluviómetros (`pluvio.json`, sembrado con `region/pluvio0.json`) y publica en `agua.json` los milímetros que aún no se van, cada 6 horas y hasta 3 días atrás. La página les suma lo que mide el radar y lo previsto (`src/distr.js`).
+- Contraste con Sentinel-2 del 26 y 28 de diciembre de 2026: 61 de 88 lagunas de 0,2 ha o más caen donde el modelo marca agua (69 %; 21 % al azar). De las zonas de 1 ha o más, 13 % tenía agua visible, frente a 5 % al azar; en las menores no se distingue del azar (6 % y 4 %) y quedan ocultas.
+- Casi sin comprobar por las nubes: Bajo Piura (solo 3 lagunas vistas, las 3 acertadas), Paita, Talara y la costa norte. La profundidad no está corregida con alturas reportadas.
+
 ## Reconstruir
 
 ```

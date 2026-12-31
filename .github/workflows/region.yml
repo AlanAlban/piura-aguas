@@ -41,7 +41,7 @@ jobs:
           mkdir sal && cd sal && git init -q -b region
           git config user.name region; git config user.email region@users.noreply.github.com
           git remote add o "$REMOTO"
-          if git fetch -q --depth 1 o region 2> /dev/null; then for f in vivo.json lluvia.json clima.json; do git show FETCH_HEAD:$f > $f 2> /dev/null || rm -f $f; done; fi
+          if git fetch -q --depth 1 o region 2> /dev/null; then for f in vivo.json lluvia.json clima.json pluvio.json agua.json; do git show FETCH_HEAD:$f > $f 2> /dev/null || rm -f $f; done; fi
           echo "rama leída a los $SECONDS s"
           python3 ../region/leer.py ../region .
           # pronóstico del tiempo: solo si hay una corrida nueva de los modelos; si falla, se conserva el anterior

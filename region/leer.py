@@ -75,15 +75,27 @@ def pluviometros():
     return G
 
 
+def historia(reg):
+    """Suma lo nuevo a lo que ya se había leído de cada pluviómetro y guarda los últimos 7 días: la fuente solo da 24 horas."""
+    P = lee('pluvio.json')
+    if P is None:
+        P = json.loads((AQUI / 'pluvio0.json').read_text(encoding='utf-8'))
+    for la, lo, s in reg:
+        P.setdefault(f'{la:.4f},{lo:.4f}', {}).update({str(h): v for h, v in s.items()})
+    P = {k: {h: v for h, v in s.items() if H - 168 <= int(h) <= H + 1} for k, s in P.items()}
+    P = {k: s for k, s in P.items() if s}
+    (SAL / 'pluvio.json').write_text(json.dumps(P, separators=(',', ':')))
+    return [(*map(float, k.split(',')), {int(h): v for h, v in s.items()}) for k, s in P.items()]
+
+
 def suma(s, d):
     c = np.concatenate([np.zeros((len(s), 1)), np.cumsum(s, 1)], 1)
     i = np.arange(1, s.shape[1] + 1)
     return c[:, i] - c[:, np.maximum(0, i - d)]
 
 
-def riesgo(E, G, reg):
-    """Índice de lluvia por quebrada (1 = umbral) y niveles 0 a 3 para ahora, próximas 24 h y las 24 siguientes."""
-    x, y = E[:, 5] / 100, E[:, 6] / 100
+def lluvia_en(x, y, G, reg):
+    """Lluvia por hora en cada punto, de 120 horas atrás a 48 adelante: pluviómetros cercanos y, donde no hay, el modelo."""
     h0, n = H - 120, 120 + 49
     O = np.zeros((len(LA), len(LO), n))
     if G:
@@ -112,6 +124,12 @@ def riesgo(E, G, reg):
     # seguro: con numpy 2.2 sobre Python 3.14 las cuentas salieron mal (lluvias negativas). Si pasa algo así, no se publica
     if not (np.isfinite(s).all() and s.min() >= 0 and s.max() <= 250) or abs(suma(s, 24)[7, 100] - sum(s[7, 77:101].tolist())) > 1e-6:
         sys.exit('cálculo inválido: no se publica')
+    return s
+
+
+def riesgo(E, G, reg):
+    """Índice de lluvia por quebrada (1 = umbral) y niveles 0 a 3 para ahora, próximas 24 h y las 24 siguientes."""
+    s = lluvia_en(E[:, 5] / 100, E[:, 6] / 100, G, reg)
     r = np.max([suma(s, d) / t for d, t in UMB.items()], 0)
     prev = np.concatenate([np.zeros((len(s), 1)), suma(s, 120)[:, :-1]], 1)
     r = r * (1 + .5 * np.minimum(1, prev / 120))
@@ -119,6 +137,24 @@ def riesgo(E, G, reg):
     niv = lambda a: ''.join(map(str, np.digitize(a, CORTES)))
     return {'n0': niv(r[:, k - 3:k + 1].max(1)), 'n1': niv(r[:, k + 1:k + 25].max(1)), 'n2': niv(r[:, k + 25:k + 49].max(1)),
             'm0': np.rint(s[:, k - 24:k].sum(1)).astype(int).tolist(), 'm1': np.rint(s[:, k:k + 24].sum(1)).astype(int).tolist()}
+
+
+def sin_irse(G, reg):
+    """Milímetros que cayeron y aún no se van, en una rejilla de 0,1° (la mitad se va cada 24 horas), cada 6 horas y hasta 3 días atrás."""
+    n = {}
+    for _, _, z in reg:
+        for h in z:
+            n[h] = n.get(h, 0) + 1
+    te = max([h for h, k in n.items() if k >= 8 and h <= H], default=H)
+    if H - te > 5:
+        te = H
+    la, lo = np.round(np.arange(-3.95, -6.46, -.1), 2), np.round(np.arange(-81.4, -79.09, .1), 2)
+    y, x = [a.ravel() for a in np.meshgrid(la, lo, indexing='ij')]
+    s, k, v, S = lluvia_en(x, y, G, reg), .5 ** (1 / 24), np.zeros(len(x)), []
+    for i in range(120 - H + te + 1):
+        v = v * k + s[:, i]
+        S.append(v)
+    return {'h': te, 'n': [len(la), len(lo)], 'g': [np.rint(S[-1 - 6 * q] * 2).astype(int).tolist() for q in range(13)]}  # medios milímetros
 
 
 DONDE = r'piura|talara|sullana|paita|sechura|morrop|chulucanas|ayabaca|huancabamba|tambo ?grande|m[aá]ncora|catacaos|huarmaca|canchaque|lancones|suyo|las lomas|pari[ñn]as|fr[ií]as|los [oó]rganos|el alto|curumuy|cura mori|sapillica|paimas|r[ií]o seco|quiroz|macar[aá]|bajo piura'
@@ -167,21 +203,27 @@ def main():
     except Exception as e:
         reg = []
         f['ob'] = type(e).__name__
+    hay = len(reg)
+    try:
+        reg = historia(reg)
+    except Exception as e:
+        f['pl'] = type(e).__name__
     V, malas = titulares()
     if malas:
         f['tit'] = malas
     ant = lee('vivo.json')
     if len(malas) == 3 and ant:
         V = ant.get('tit', [])
-    if not G and not reg:
+    if not G and not hay:
         print('sin lluvia de ninguna fuente:', f)
         sys.exit(3)
-    o = {'t': int(ahora), 'v': R['id'], 'tl': G and G['t'], 'pl': len(reg), 'f': f, 'tit': V, **riesgo(E, G, reg)}
+    o = {'t': int(ahora), 'v': R['id'], 'tl': G and G['t'], 'pl': hay, 'f': f, 'tit': V, **riesgo(E, G, reg)}
     if G:
         (SAL / 'lluvia.json').write_text(json.dumps(G, separators=(',', ':')))
+    (SAL / 'agua.json').write_text(json.dumps({'t': int(ahora), **sin_irse(G, reg)}, separators=(',', ':')))
     (SAL / 'vivo.json').write_text(json.dumps(o, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     c = lambda s: [s.count(str(k)) for k in range(4)]
-    print(len(pts), 'puntos,', len(reg), 'pluviómetros,', len(V), 'titulares; niveles ahora', c(o['n0']), '24 h', c(o['n1']), '48 h', c(o['n2']), f)
+    print(len(pts), 'puntos,', hay, 'pluviómetros,', len(V), 'titulares; niveles ahora', c(o['n0']), '24 h', c(o['n1']), '48 h', c(o['n2']), f)
 
 
 if __name__ == '__main__':
