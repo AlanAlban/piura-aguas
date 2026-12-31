@@ -1,0 +1,2 @@
+// node snap.js <latest.json> <rain_days.json> <carpeta con 105134.csv, 105112.csv y 105143.csv>: copia de respaldo que se incrusta en el HTML
+const fs=require('fs'),O=require('./obs.js'),[,,a,b,c]=process.argv,j=f=>JSON.parse(fs.readFileSync(f)),h={};for(const k in O.GC)h[k]=O.csv(fs.readFileSync(`${c}/${k}.csv`,'utf8'));fs.writeFileSync(__dirname+'/snap.json',JSON.stringify(O.pack(j(a),j(b),h)));

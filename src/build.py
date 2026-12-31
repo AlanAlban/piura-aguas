@@ -1,0 +1,7 @@
+# Une todo en un solo archivo: python3 build.py -> ../index.html
+import re,sys,pathlib
+s=pathlib.Path(__file__).parent;r=lambda p:(s/p).read_text(encoding='utf-8');js=lambda t:re.sub(r'</(script)',r'<\\/\1',t,flags=re.I)
+h=r('index.src.html')
+for k,v in{'/*MLCSS*/':r('vendor/maplibre-gl.css'),'/*CSS*/':r('style.css'),'/*DATA*/':r('data.json').replace('</','<\\/'),'/*SNAP*/':r('snap.json').replace('</','<\\/'),'/*FC*/':r('fc.json'),'/*OBS*/':js(r('obs.js')),'/*ML*/':js(r('vendor/maplibre-gl.js')),'/*ENGINE*/':js(r('engine.js')),'/*GOES*/':js(r('goes.js')),'/*UI*/':js(r('ui.js'))}.items():
+    assert h.count(k)==1,k;h=h.replace(k,v)
+(s.parent/'index.html').write_text(h,encoding='utf-8');print(len(h)//1024,'KB')
