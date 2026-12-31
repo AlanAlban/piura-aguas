@@ -87,3 +87,4 @@ aside,#app.full aside{inset:calc(var(--tp,140px) + 90px) auto 12px 12px;width:va
 #lay{top:12px;inset-inline-end:12px;max-height:calc(100% - var(--dk,140px) - 90px)}#app.open #lay,#app.pp #lay{display:block}
 #key,#app.open #key{display:block;inset-inline-start:calc(var(--col) + 24px);bottom:calc(var(--dk,140px) + 22px)}#kC{display:block}#mini,#app.open #mini,#app.pp #mini{display:block;--m:150px;top:12px;inset-inline-start:calc(var(--col) + 24px)}#map:has(#radw:not([hidden])) #mini{display:none}
 .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group{display:block}#av{inset-inline:calc(var(--col) + 24px) 12px;bottom:calc(var(--dk,140px) + 110px)}}
+#lay:has(#lB:not([hidden])) #quick{flex-direction:row}#lay:has(#lB:not([hidden])) #quick button{flex:1;min-width:0}#lay:has(#lB:not([hidden])) #quick #lT{border-top:0;border-radius:8px;background:var(--soft)}
