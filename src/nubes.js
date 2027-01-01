@@ -62,10 +62,11 @@ const CLI=(()=>{const H=36e5;let d=null;
 /* Lo que de verdad cayó cuando el pronóstico corregido daba cierta cantidad: 1 545 tramos de 6 horas y 282 días por estación,
    del 21 al 31 de diciembre de 2026. Con esto se dan probabilidades y márgenes, en vez de una sola cifra. */
 const PRO=(()=>{const I=(X,Y,v)=>{if(!(v>X[0]))return Y[0];for(let i=1;i<X.length;i++)if(v<=X[i])return Y[i-1]+(Y[i]-Y[i-1])*(v-X[i-1])/(X[i]-X[i-1]);return Y.at(-1)},
-  S=[0,1,2.2,4.4,8,13,22,43,90],D=[0,5,8,15,27,44,70];
+  S=[0,1,2.2,4.4,8,13,22,43,90],SM=[0,.5,1.6,3.3,6.2,10.5,17,31,60],D=[0,5,8,15,27,44,70];
   return{llueve:v=>I(S,[.05,.16,.24,.41,.55,.61,.65,.72,.95],v),fuerte:v=>I(S,[0,.01,.02,.04,.13,.2,.28,.45,.95],v),
-    // la hora más intensa junta la mitad de lo que cae en 6 horas; se usa el valor que solo supera 1 de cada 4 veces
-    pico:v=>.5*I(S,[0,.4,.9,3.9,8.9,12.7,25.7,40,110],v),bajo:v=>I(D,[0,0,.5,1,4,4,8],v),alto:v=>I(D,[0,8,19,31,70,102,112],v)+Math.max(0,v-70)}})();
+    // de cada 100 veces que se previó esa cantidad en 6 horas, cuántas hubo una hora de 7,6 mm o más (fuerte) o de más de 15 (extrema).
+    // Medido con 1 575 casos del 21 al 30 de diciembre de 2026 en los pluviómetros de la región
+    hf:v=>I(SM,[0,.01,.02,.06,.13,.2,.26,.44,.67],v),hx:v=>I(SM,[0,0,0,.01,.06,.1,.17,.27,.53],v),bajo:v=>I(D,[0,0,.5,1,4,4,8],v),alto:v=>I(D,[0,8,19,31,70,102,112],v)+Math.max(0,v-70)}})();
 // índice de calor de la NOAA. Su fórmula simple y la completa no empalman cerca de 27 °C: ahí se pasa de una a otra poco a poco
 function sensa(T,h){const f=T*1.8+32,s=.5*(f+61+(f-68)*1.2+h*.094);const m=(s+f)/2;let r=m;if(m>76){r=-42.379+2.04901523*f+10.14333127*h-.22475541*f*h-.00683783*f*f-.05481717*h*h+.00122874*f*f*h+.00085282*f*h*h-.00000199*f*f*h*h;if(h>85&&f<87)r+=(h-85)/10*(87-f)/5;const p=Math.min(1,(m-76)/7);r=m+(Math.max(r,m)-m)*p}return(r-32)/1.8}
 if(typeof module!=='undefined')module.exports={NUB,CLI,PRO,sensa};

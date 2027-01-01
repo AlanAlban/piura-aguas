@@ -91,6 +91,12 @@ Los cierres están en `puentes.json`. Para cambiar uno, edita ese archivo en Git
 - El radar de la UDEP lo lee un proceso de GitHub Actions (`vigia/`), que deja las cifras en la rama `datos`. Funciona sin parar: cada turno dura unas 5 horas y media, revisa cada 2 minutos si hay un barrido nuevo y al terminar lanza el siguiente. Se apaga solo al acabar el 7 de enero de 2027; para cambiar la fecha, edita `FIN` en `.github/workflows/vigia.yml`. Para apagarlo antes: Actions, vigia, Disable workflow (se detiene en unos 2 minutos). Si GitHub corta un turno, vuelve a lanzarlo con Run workflow; hay un respaldo cada hora, pero GitHub no garantiza sus tareas programadas.
 - La malla no ve muros, sacos de arena ni motobombas.
 
+## Cómo se decide el aviso de lluvia
+
+- Cada hora lleva la intensidad prevista para esa hora. Nunca se junta la hora en que empieza a llover con lo más fuerte de otro momento del día.
+- «Puede llegar a fuerte (1 de cada 4)» es la frecuencia medida: con esa cantidad prevista en 6 horas, cuántas veces un pluviómetro marcó 7,6 mm o más en una hora (fuerte) o más de 15 (extrema). Sale de 1 575 casos del 21 al 30 de diciembre de 2026.
+- Las próximas 2 horas salen sobre todo del radar de la UDEP y su movimiento; después pesan los modelos. «¿En qué se basa?», en la pestaña Lluvia, dice qué ve el radar y si los modelos coinciden.
+
 ## Vista «Región»
 
 Botón «Región» del mapa, o el enlace directo `#region`. Está en `region/` y se descarga solo al abrirla: la ciudad carga y calcula igual que antes.
