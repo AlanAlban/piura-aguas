@@ -140,3 +140,4 @@ aside,#app.full aside{inset:calc(var(--tp,140px) + 90px) auto 12px 12px;width:va
 }
 @media(max-width:860px) and (max-height:460px){#quick{display:grid;grid-template-columns:1fr 1fr}aside{height:70dvh}}
 @media(max-width:345px){#top>button{grid-template-columns:0 minmax(0,1fr);column-gap:0}#top>button>.ic{display:none}}
+#av{pointer-events:none}

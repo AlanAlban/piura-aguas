@@ -52,4 +52,4 @@ const zTx=(la,lo)=>{const z=zAt(la,lo);if(!z||z.h<.08&&!ZD.B.some(b=>far(la,lo,b
 function zCerca(){if(!map||!zOk())return null;const c=map.getCenter();if(cell(c.lat,c.lng)>=0||map.getZoom()<9.5)return null;const[k,d]=dcer(c.lat,c.lng);if(!d||k>25)return null;return{n:d.n,L:ZD.B.map((b,i)=>({b,i:1e4+i,k:far(c.lat,c.lng,b.lat,b.lon)})).filter(o=>o.k<9&&(set.sm||o.b.a[4]>=1))}}
 // fuera de la ciudad y sin datos: hay que decirlo, no mostrar los de la ciudad como si fueran de ahí
 const zSin=()=>{if(!map||mode!=='live'||zOk()||map.getZoom()<9.5)return false;const c=map.getCenter();return cell(c.lat,c.lng)<0};
-const zToca=p=>{const f=map.getLayer('cz')?map.queryRenderedFeatures([[p.x-12,p.y-12],[p.x+12,p.y+12]],{layers:['cz']}).sort((a,b)=>b.properties.h-a.properties.h)[0]:null;if(!f)return false;openB(ZD.B[f.properties.i]);return true};
+const zToca=p=>{const f=map.getLayer('cz')?map.queryRenderedFeatures([[p.x-12,p.y-12],[p.x+12,p.y+12]],{layers:['cz']}).sort((a,b)=>b.properties.h-a.properties.h)[0]:null;if(!f)return false;openB(ZD.B[f.properties.i],1);return true};
