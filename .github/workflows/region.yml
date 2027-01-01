@@ -17,7 +17,7 @@ permissions:
 concurrency:
   group: region
 env:
-  FIN: '2027-01-08T00:00:00-05:00'
+  FIN: '2027-09-01T00:00:00-05:00'
 jobs:
   calcular:
     runs-on: ubuntu-latest
@@ -26,10 +26,10 @@ jobs:
       - id: fecha
         run: '[ "$(date +%s)" -lt "$(date -d "$FIN" +%s)" ] && echo sigue=si >> "$GITHUB_OUTPUT" || echo "Llegó la fecha de término"'
       - if: steps.fecha.outputs.sigue == 'si'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with: { sparse-checkout: region, persist-credentials: false }
       - if: steps.fecha.outputs.sigue == 'si'
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with: { python-version: '3.12' }
       - if: steps.fecha.outputs.sigue == 'si'
         name: Calcular y publicar

@@ -32,6 +32,12 @@ print(json.dumps({"v": l("vivo.json", lambda o: o["radar"]["t"]), "n": l("nubes.
   timeout 60 git push -q -f o "$(git commit-tree "$(git write-tree)" -m datos)":refs/heads/datos
 }
 
+# GitHub apaga solo los flujos de un repositorio sin cambios en 60 días («disabled_inactivity»). Se vuelven a activar al empezar cada turno
+# y en cuanto aparezcan así; si alguien los desactivó a mano, se respeta.
+estado() { timeout 30 gh api "repos/$REPO/actions/workflows/$1" --jq .state 2> /dev/null; }
+activa() { case "${2:-$(estado "$1")}" in active|disabled_inactivity) timeout 30 gh workflow enable "$1" -R "$REPO" > /dev/null 2>&1 || echo "no se pudo mantener activo $1" ;; esac; }
+activa vigia.yml; activa region.yml
+
 debe=0; v=0; reg=0
 sube() {
   [ $debe = 1 ] || return 0
@@ -53,11 +59,13 @@ while :; do
   v=$((v + 1))
   if [ $(($(date +%s) / 600)) != $reg ]; then
     if timeout 30 gh workflow run region.yml -R "$REPO" --ref main > /dev/null 2> fallo.txt; then reg=$(($(date +%s) / 600)); echo "$(date -u +%T) cálculo regional lanzado"
-    else echo "$(date -u +%T) no se pudo lanzar el cálculo regional: $(tail -n 1 fallo.txt)"; fi
+    else echo "$(date -u +%T) no se pudo lanzar el cálculo regional: $(tail -n 1 fallo.txt)"; activa region.yml; fi
   fi
   n=$(date +%s)
   if [ "$n" -ge "$fin" ]; then echo "Llegó la fecha de término: $FIN"; sigue=no; break; fi
-  case "$(timeout 30 gh api "repos/$REPO/actions/workflows/vigia.yml" --jq .state 2> /dev/null)" in
+  e=$(estado vigia.yml)
+  case "$e" in
+    disabled_inactivity) activa vigia.yml "$e" ;;
     disabled*) echo 'El flujo vigia está desactivado: se detiene'; sigue=no; break ;;
   esac
   [ "$n" -ge "$tope" ] && break

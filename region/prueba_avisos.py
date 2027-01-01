@@ -62,5 +62,28 @@ for n, v, e in (('se reabre', ap(0, (4, 2)), 4), ('mención de pasada tras reabr
     if v != e:
         mal += 1
         print('MAL', n, v, e)
-print(len(CASOS) * 2 + 8, 'pruebas,', mal, 'mal')
+# el paso de los meses: se simula un lector que corre cada día durante 120 días
+D, T0 = A.DIA, 1798700000
+lista = {'rev': '2026-12-31T00:00-05:00', 'pr': '2026-12-31T00:00-05:00', 'puentes': {'caceres': {'estado': 'cerrado', 'fecha': '2026-12-30'}},
+         'r': [{'i': 'b-' + n, 'k': k, 'e': e, 'n': n, 'x': -80, 'y': -5, 'f': '2026-12-30', 's': [['x', 'u']]} for n, k, e in (('p1', 'puente', 0), ('p2', 'puente', 0), ('v1', 'via', 0), ('v2', 'via', 1), ('q1', 'quebrada', 2))]}
+men = lambda i, e, w, dia, **k: {'i': i, 'e': e, 'w': w, 't': T0 + dia * D, 'q': 'frase', 'u': f'https://rpp.pe/{i}{dia}', 'm': 'RPP', **k}
+nuevas = [men('b-p1', 0, 2, d) for d in range(3, 10)] + [men('b-p1', 4, 2, 10), men('b-v1', 4, 2, 12), men('b-v1', 0, 2, 70), men('pu-caceres', 4, 2, 9), men('b-q1', 2, 2, 50), men('n-z', 0, 2, 20, k='puente', n='Puente Z', x=-79.5, y=-4.8, a=1)]
+M, ve = [], {}
+for dia in range(1, 121):
+    ahora = T0 + dia * D + 60
+    M = A.resume(M + [m for m in nuevas if m['t'] == T0 + dia * D], ahora)
+    r, pu = A.junta(lista, [dict(m) for m in M], ahora)
+    ve[dia] = ({x['n']: (x['e'], x['v']) for x in r}, pu.get('caceres', {}).get('estado'))
+v = lambda dia, n: ve[dia][0].get(n)
+meses = [('puente cortado', v(9, 'p1'), (0, 0)), ('puente reabierto', v(11, 'p1'), (4, 0)), ('reabierto: sale a los 3 días', v(20, 'p1'), None), ('la reapertura no se olvida', v(100, 'p1'), None),
+         ('puente sin noticias', v(40, 'p2'), (0, 2)), ('puente olvidado', v(120, 'p2'), None), ('vía sin noticias', v(25, 'v2'), (1, 2)), ('vía que se vuelve a cortar', v(71, 'v1'), (0, 0)), ('vía cortada hace 20 días', v(90, 'v1'), (0, 2)),
+         ('quebrada vieja', v(30, 'q1'), None), ('quebrada que se activa otra vez', v(51, 'q1'), (2, 0)), ('puente de la ciudad reabierto', ve[100][1], 'abierto'), ('puente hallado solo', v(21, 'Puente Z'), (0, 0)), ('hallado solo y sin noticias', v(70, 'Puente Z'), None)]
+for n, x, e in meses:
+    if x != e:
+        mal += 1
+        print('MAL', n, 'salió', x, 'se esperaba', e)
+if len(M) > 14:
+    mal += 1
+    print('MAL: la memoria crece de más,', len(M))
+print(len(CASOS) * 2 + 8 + len(meses) + 1, 'pruebas,', mal, 'mal')
 sys.exit(bool(mal))

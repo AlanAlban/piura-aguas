@@ -45,7 +45,9 @@ def frases(p):
 # ---------- qué dice la frase ----------
 VIA = r'(?:transito|trafico|vias?|carreteras?|pase|paso|accesos?|puentes?|panamericana|pistas?|ruta|trocha|calzada|plataforma|tramos?|carril|baden|badenes|corredor)'
 HIPO = re.compile(r'\bpodri|\bpueden?\b|\bpueda|\bposib|\brie?sgos? de|\ben caso|\bevit(?:e|en|ar|ando)\b|\brecom(?:ienda|end)|\bsi (?:se|el|la|las|los|llueve)\b|\bpreven?\b|\btemen?\b|\bamenaza con|\bseria\b|\bserian\b|\bprevenir|\beventual|\bhabria|\bsimulacro|\bpronostic|\bvulnerab|\bpropens|\bsuelen?\b|\bcuando una?\b|\bante la falta|\bde ocurrir|\bquedarian?\b|\bfalso\b|\bdesmient|\bdescart|\bestudio|\bexpediente|\blicitaci|\binvertir|\bmillones')
-VIEJO = re.compile(r'\b(?:19\d\d|20(?:0\d|1\d|2[0-5]))\b|\bhace (?:\w+ ){1,2}(?:anos|meses)\b|\bel ano pasado\b|\bhistoric')
+# años que ya son historia: hasta mediados de marzo, el anterior todavía cuenta como reciente
+PASADOS = '|'.join(str(a) for a in range(2000, dt.datetime.fromtimestamp(time.time() - 75 * DIA, LIMA).year))
+VIEJO = re.compile(rf'\b(?:19\d\d|{PASADOS})\b|\bhace (?:\w+ ){1,2}(?:anos|meses)\b|\bel ano pasado\b|\bhistoric')
 # algo que se quiere o se prepara, pero aún no ocurre
 PIDE = r'(?:para|busca\w*|permit\w+|a fin de|objetivo de|podr\w+|hasta|antes de|trabaj\w+|pid\w+|piden|exig\w+|solicit\w+|evalu\w+|proyecta\w*|preve\w*|acciones|labores|esper\w+|debe\w*|urg\w+|coordina\w*|demora\w*|tardar\w*|no se|no han?|sin|aun no|todavia no|lograr?|intenta\w*)'
 ABRE = re.compile(r'\b(?:reabr(?:e|en|io|ieron|ira)|reabiert[oa]s?|reapertura(?:ron)?|restablec(?:e|en|io|ieron)|restablecid[oa]s?|rehabilit(?:o|aron|an)|reinici(?:o|a) (?:el|la) (?:transito|pase|paso)|liber(?:o|aron|an) (?:el|la|las|los) (?:\w+ )?(?:via|carretera|transito|pase|paso|tramo)|'
@@ -427,6 +429,20 @@ def aplica(e0, t0, M, rev=0):
     return e, fija, ult
 
 
+def resume(M, ahora):
+    """Lo que hay que recordar. Las menciones de lugares fijos se guardan siempre: si se olvidara una reapertura, el corte anterior volvería al mapa.
+    De las de más de 12 días basta la primera y la última de cada racha igual. Las de lugares nuevos se olvidan a los 50 días."""
+    S, por = [], {}
+    for m in sorted(M, key=lambda m: (m['t'], m['w'])):
+        por.setdefault(m['i'], []).append(m)
+    for i, ms in por.items():
+        v = [m for m in ms if m['t'] <= ahora - 12 * DIA]
+        k = lambda j: (v[j]['e'], v[j]['w']) if 0 <= j < len(v) else None
+        v = [m for j, m in enumerate(v) if k(j - 1) != k(j) or k(j + 1) != k(j)]
+        S += [m for m in v if not i.startswith('n-') or ahora - 50 * DIA < m['t']] + ms[len(ms) - sum(m['t'] > ahora - 12 * DIA for m in ms):]
+    return S
+
+
 def junta(rep, M, ahora):
     porid, S, rev = {}, [], dt.datetime.fromisoformat(rep['rev']).timestamp()
     for m in M:
@@ -450,8 +466,14 @@ def junta(rep, M, ahora):
             r['c'] = corta(u['q'], 180)
         edad = (ahora - (u['t'] if u else cuando(b))) / DIA
         # cuánto dura la noticia: una quebrada cambia en horas; un puente caído, no
-        r['v'] = int(edad > (2 if e in (2, 3) or b['k'] == 'quebrada' else 10 if b['k'] == 'puente' else 4))
-        return None if e == 4 and edad > 3 or auto and edad > (1 if (fija or u).get('pr') else 4 if e in (2, 3) else 8) else r
+        puente = b['k'] == 'puente'
+        r['v'] = int(edad > (2 if e in (2, 3) or b['k'] == 'quebrada' else 10 if puente else 4))
+        # semanas sin noticias: un corte no se borra enseguida, pero deja de contarse como vigente
+        if e in (0, 1) and edad > (30 if puente else 15):
+            r['v'] = 2
+        # cuándo sale de la lista. Una quebrada activa o un desborde duran días; lo hallado solo, menos que lo revisado a mano
+        tope = 3 if e == 4 else 1 if auto and (fija or u).get('pr') else (4 if auto else 7) if e in (2, 3) else (45 if puente else 20) if auto else 120 if puente else 60
+        return None if edad > tope else r
 
     for b in rep['r']:
         e, fija, ult = aplica(b['e'], cuando(b), porid.pop(b['i'], []), rev)
@@ -534,13 +556,15 @@ def main():
                 listas.append(h.result())
             except Exception as e:
                 mal.append(f"{o['m']}, nota: {type(e).__name__}")
-    M, C = [m for m in (A.get('m') or [] if A.get('ver') == ver else []) if ahora - 12 * DIA < m['t']], {c['c']: c for c in (A.get('com') or [])}
+    # si cambia «ver» se vuelven a leer los últimos 5 días; lo anterior se conserva
+    M, C = [m for m in A.get('m') or [] if A.get('ver') == ver or m['t'] < ahora - 5 * DIA], {c['c']: c for c in (A.get('com') or [])}
     for o in sorted(listas, key=lambda o: o['t']):
         ya[o['u']] = int(o['t'])
         M += lee_nota(o, base, lug)
         if (c := comunicado(o, lug)) and (c['c'] not in C or c['p'] < C[c['c']]['p']):
             C[c['c']] = c
     ya = {u: t for u, t in ya.items() if ahora - 6 * DIA < t}
+    M = resume(M, ahora)
     r, pu = junta(rep, M, ahora)
     ofi = sorted(([int(o['t']), o['h'][:160], o['u'], o['m']] for o in L if o['m'] in OFICIAL and ahora - 2 * DIA < o['t'] and TITULO.search(llano(o['h'])) and re.search(r'puente|\bvias?\b|transito|carril|pase|carretera|rio|caudal|lluvia|evacu|quebrada|emergencia', llano(o['h']))), reverse=True)
     sal = {'v': 1, 't': int(ahora), 'rev': rep['rev'], 'f': F, 'mal': mal, 'r': r, 'pu': pu, 'com': sorted(C.values(), key=lambda c: -c['c'])[:12], 'tit': ofi[:8]}
