@@ -1,8 +1,8 @@
 // Vista «Región»: se descarga solo al abrirla. No toca el modelo ni los paneles de la ciudad.
-// Datos: region.json (quebradas, vías y pueblos, fijo), reportes.json (daños de la prensa), la rama "region" (riesgo y titulares) y el Observatorio Río Piura.
+// Datos: region.json (quebradas, vías y pueblos, fijo), la rama "region" (estado de vías y puentes, avisos del COER, riesgo y titulares; se escribe sola), reportes.json (lista de partida, por si la rama no responde) y el Observatorio Río Piura.
 self.REGION=(()=>{
-const RAW='https://raw.githubusercontent.com/AlanAlban/piura-aguas/region/vivo.json',OB='https://observatoriopiura.org/data/latest.json',SUT='https://alertasviales.sutran.gob.pe/',H=36e5;
-const COL=['#8fa3ad','#f2c200','#f07c12','#d8232a'],NIV=['Bajo','Medio','Alto','Muy alto'],EST=['Sin paso','Con restricción','Activa','Desbordado'],CE=['#d8232a','#e8730c','#7b4a1e','#1f5fa8'];
+const RAW='https://raw.githubusercontent.com/AlanAlban/piura-aguas/region/vivo.json',AVI=RAW.replace('vivo','avisos'),OB='https://observatoriopiura.org/data/latest.json',SUT='https://alertasviales.sutran.gob.pe/',H=36e5;
+const COL=['#8fa3ad','#f2c200','#f07c12','#d8232a'],NIV=['Bajo','Medio','Alto','Muy alto'],EST=['Sin paso','Con restricción','Activa','Desbordado','Reabierto'],CE=['#d8232a','#e8730c','#7b4a1e','#1f5fa8','#23795f'],via=r=>r.e<2||r.e===4;
 const BB=[[-81.36,-6.05],[-79.18,-4.05]];
 const CSS=`#app.reg>:not(#map):not(#rg):not(#bus),#app.reg #mini,#app.reg #lay,#app.reg #key,#app.reg #av,#app.reg #fx{display:none!important}
 #rgH{position:absolute;z-index:4;top:calc(8px + env(safe-area-inset-top));inset-inline:8px;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:6px;background:var(--bg);border-radius:14px;box-shadow:0 2px 14px #0003;padding:8px}
@@ -22,7 +22,7 @@ const CSS=`#app.reg>:not(#map):not(#rg):not(#bus),#app.reg #mini,#app.reg #lay,#
 @media(max-width:860px){#rgH{top:0;inset-inline:0;border-radius:0 0 14px 14px;padding:calc(4px + env(safe-area-inset-top)) 6px 6px;gap:4px 6px}#rgH .btn{min-height:42px;padding:4px 10px;font-size:15px}#rgP button{min-height:50px;padding:4px 1px 3px;font-size:12px;line-height:1.08;gap:1px;border-radius:8px}#rgP img{width:18px;height:18px}#rgP i{width:14px;height:14px;margin:2px}
 #rg[data-a=min] #rgZ{height:calc(108px + env(safe-area-inset-bottom))}#rg[data-a=min] #rgS{margin:0 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}#rg[data-a=min] #rgS b{font-size:16px}#rg[data-a=min] #rgV{visibility:visible;padding:6px 10px;white-space:nowrap;overflow:hidden}#rg[data-a=min] #rgV b{overflow:hidden;text-overflow:ellipsis;font-size:15px}#rgG{height:24px}}
 @media(prefers-reduced-motion:reduce){#app #rgZ{transition:none}}`;
-let c,R,D,V=null,O=null,S={dan:1,act:1,rie:1,rio:1},hz=0,box,ok=false,tm,listo=false,idsC=['pl1','up','upt','cc','pu','pul','pul0'];
+let c,R,D,D0,V=null,O=null,S={dan:1,act:1,rie:1,rio:1},hz=0,box,ok=false,tm,listo=false,idsC=['pl1','up','upt','cc','pu','pul','pul0'];
 const q=s=>box.querySelector(s),dia=f=>{const d=new Date(f+'T12:00:00-05:00');return d.toLocaleDateString('es-PE',{day:'numeric',month:'short',timeZone:'America/Lima'}).replace('.','')},hora=t=>new Date(t).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Lima'});
 const hace=f=>Math.floor((Date.now()-Date.parse(f+'T00:00:00-05:00'))/864e5),rutaN=r=>!r?'':/^\d{3}/.test(r)?'vía PI-'+r:({'1N':'Panamericana Norte','1NJ':'vía Piura–Olmos','1NK':'vía Piura–Sechura','1NL':'vía Sullana–Suyo','1NR':'vía Tambogrande–Chulucanas–Morropón','02A':'vía La Matanza–Huancabamba','1NT':'vía Paimas–Ayabaca','02':'vía Piura–Paita','1NN':'vía Sullana–Alamor','1NU':'vía Piura–Tambogrande','02D':'vía Piura–Tambogrande','3N':'vía Huancabamba–Ayabaca'})[r]||'vía PE-'+r;
 const deP=a=>{const o=[];let x=0,y=0;for(let i=0;i<a.length;i+=2){x+=a[i];y+=a[i+1];o.push([x/1e4,y/1e4])}return o};
@@ -38,7 +38,8 @@ const IC={i0:x=>{disco(x,CE[0]);x.fillStyle='#fff';x.fillRect(8,12.6,14,4.8)},
  i0p:x=>{disco(x,CE[0]);x.lineWidth=2.4;linea(x,[7,14],[12.5,14],[11,17.5]);linea(x,[23,14],[17.5,14],[19,17.5]);linea(x,[9,14],[9,20]);linea(x,[21,14],[21,20])},
  i1:x=>{x.beginPath();x.moveTo(15,3.5);x.lineTo(27.5,25.5);x.lineTo(2.5,25.5);x.closePath();x.fillStyle=CE[1];x.lineWidth=2.5;x.strokeStyle='#fff';x.stroke();x.fill();x.lineWidth=3;linea(x,[15,11.5],[15,17.5]);x.fillStyle='#fff';x.beginPath();x.arc(15,21.8,1.7,0,7);x.fill()},
  i2:x=>{x.beginPath();x.roundRect(3.5,3.5,23,23,5);x.fillStyle=CE[2];x.fill();x.lineWidth=2.5;x.strokeStyle='#fff';x.stroke();x.lineWidth=2.3;linea(x,[7.5,21.5],[13,10],[16,15],[18.5,11.5],[22.5,21.5]);x.fillStyle='#fff';for(const[a,b]of[[12,20.5],[17,19.5]]){x.beginPath();x.arc(a,b,1.8,0,7);x.fill()}},
- i3:x=>{disco(x,CE[3]);x.lineWidth=2.3;for(const y of[11,15.5,20]){x.beginPath();x.moveTo(7.5,y);x.quadraticCurveTo(11.2,y-3.6,15,y);x.quadraticCurveTo(18.8,y+3.6,22.5,y);x.stroke()}}};
+ i3:x=>{disco(x,CE[3]);x.lineWidth=2.3;for(const y of[11,15.5,20]){x.beginPath();x.moveTo(7.5,y);x.quadraticCurveTo(11.2,y-3.6,15,y);x.quadraticCurveTo(18.8,y+3.6,22.5,y);x.stroke()}},
+ i4:x=>{disco(x,CE[4]);x.lineWidth=3;linea(x,[9.5,15.5],[13.5,19.5],[20.5,11])}};
 const img=e=>{const s=document.createElement('canvas');s.width=s.height=60;s.getContext('2d').putImageData(icono(IC[e]),0,0);return s.toDataURL()};let IU={};
 const ic=r=>r.e===0&&r.k==='puente'?'i0p':'i'+r.e;
 
@@ -46,7 +47,7 @@ function capas(){const m=c.map,{PT,LN,FC}=c,f=['Barlow','Arial'],h='rgba(8,18,24
   for(const k in IC)if(!m.hasImage('rg'+k))m.addImage('rg'+k,icono(IC[k]),{pixelRatio:2});
   const g=d=>({type:'geojson',data:d}),v=(n,d)=>m.addSource(n,g(d));
   v('rg-lim',FC(R.lim.flatMap(p=>p.map(r=>LN(r)))));v('rg-v',FC(R.v.map(a=>LN(deP(a[1]),{r:a[0]}))));v('rg-cor',FC(cortes()));v('rg-sen',FC([]));
-  v('rg-q',FC([]));v('rg-c',FC([]));v('rg-e',FC([]));v('rg-r',FC(D.r.flatMap((r,i)=>r.x==null?[]:[PT(r.x,r.y,{i,e:r.e,g:'rg'+ic(r),n:r.n.replace(/,.*$/,''),o:r.e*10+hace(r.f)})])));
+  v('rg-q',FC([]));v('rg-c',FC([]));v('rg-e',FC([]));v('rg-r',FC(puntos()));
   v('rg-t',FC(R.t.map((t,i)=>PT(t[1],t[2],{n:t[0],k:i}))));
   const L=[{id:'rg-lim',type:'line',paint:{'line-color':'#fff','line-opacity':.5,'line-width':1.2,'line-dasharray':[3,2]}},
    {id:'rg-sen',type:'fill',paint:{'fill-color':['match',['get','l'],4,COL[3],3,COL[2],COL[1]],'fill-opacity':.13}},
@@ -62,6 +63,7 @@ function capas(){const m=c.map,{PT,LN,FC}=c,f=['Barlow','Arial'],h='rgba(8,18,24
   for(let k=0;k<4;k++)if(!m.hasImage('rge'+k))m.addImage('rge'+k,icono(x=>{x.beginPath();x.moveTo(15,3);x.bezierCurveTo(19,9.5,24,13.5,24,18.5);x.arc(15,18.5,9,0,Math.PI);x.bezierCurveTo(6,13.5,11,9.5,15,3);x.closePath();x.fillStyle=k?COL[k]:'#2c8a6f';x.lineWidth=2.5;x.strokeStyle='#fff';x.stroke();x.fill()}),{pixelRatio:2});
 }
 // tramo de vía que se pinta alrededor de cada corte: unos 2 km a cada lado
+const puntos=()=>D.r.flatMap((r,i)=>r.x==null?[]:[c.PT(r.x,r.y,{i,e:r.e,g:'rg'+ic(r),n:r.n.replace(/,.*$/,''),o:r.e*10+hace(r.f)})]);
 function cortes(){const o=[],P=R.v.map(a=>{const p=deP(a[1]),d=[p[0]];for(let i=1;i<p.length;i++){const n=Math.ceil(Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1])/.003);for(let k=1;k<=n;k++)d.push([p[i-1][0]+(p[i][0]-p[i-1][0])*k/n,p[i-1][1]+(p[i][1]-p[i-1][1])*k/n])}return d});
   for(const r of D.r){if(r.x==null||r.e>1||r.k==='quebrada'&&r.e)continue;let b=.012,L=null,j=0;for(const p of P)for(let i=0;i<p.length;i++){const d=Math.hypot(p[i][0]-r.x,p[i][1]-r.y);if(d<b){b=d;L=p;j=i}}if(L){const s=L.slice(Math.max(0,j-6),j+7);if(s.length>1)o.push(c.LN(s,{e:r.e}))}}return o}
 function pinta(){const m=c.map;if(!listo)return;const n='n'+hz,co=['match',['get',n],1,COL[1],2,COL[2],3,COL[3],COL[0]];
@@ -70,7 +72,7 @@ function pinta(){const m=c.map;if(!listo)return;const n='n'+hz,co=['match',['get
   m.setFilter('rg-c',['all',['>=',['get',n],['step',['zoom'],3,8.6,2,10.5,1]],['<=',['get','w'],['step',['zoom'],1,8.6,2,9.6,3,10.5,5]]]);
   const z=(l,o)=>m.setLayoutProperty(l,'visibility',ok&&o?'visible':'none');
   for(const l of['rg-lim','rg-v','rg-t'])z(l,1);for(const l of['rg-sen','rg-q','rg-c'])z(l,S.rie);z('rg-e',S.rio);
-  const F=['any',['all',['<',['get','e'],2],!!S.dan],['all',['>=',['get','e'],2],!!S.act]];m.setFilter('rg-r',F);z('rg-r',S.dan||S.act);for(const l of['rg-cor','rg-cor0'])z(l,S.dan)}
+  const F=['any',['all',['in',['get','e'],['literal',[0,1,4]]],!!S.dan],['all',['in',['get','e'],['literal',[2,3]]],!!S.act]];m.setFilter('rg-r',F);z('rg-r',S.dan||S.act);for(const l of['rg-cor','rg-cor0'])z(l,S.dan)}
 function datos(){if(!listo||!V)return;const q=[],p=[],n=R.c.length;for(let i=0;i<n;i++){const a={i,n0:+V.n0[i],n1:+V.n1[i],n2:+V.n2[i],w:R.e[i*K+7]};if(!(a.n0||a.n1||a.n2))continue;p.push(c.PT(R.e[i*K]/1e4,R.e[i*K+1]/1e4,a));if(R.c[i])q.push(c.LN(deP(R.c[i]),a))}
   c.map.getSource('rg-q').setData(c.FC(q));c.map.getSource('rg-c').setData(c.FC(p))}
 
@@ -80,12 +82,15 @@ const est=()=>coer().concat((O?.stations||[]).filter(s=>s.river!=='Tumbes'&&type
   return{n:s.name,r:s.river,x:s.lon,y:s.lat,v,l,t,T,u:s.unit==='m'?' m':' m³/s',f:x=>s.unit==='m'?x.toFixed(2).replace('.',','):c.nf(x),d:w?v-w[1]:null,h:6,s:!!t.red}})).sort((a,b)=>b.l-a.l||b.v-a.v);
 function senamhi(){const z=O?.ravine_warnings;if(!z?.zones)return[];return z.zones.filter(a=>a.outline?.length>2&&a.level>1&&a.level<5)}
 
-const li=(r,i)=>`<li><button data-r="${i}"${r.x==null?' disabled':''}><img src="${IU[ic(r)]}" alt="${EST[r.e]}" width="28" height="28"><span><b>${c.esc(r.n)}</b>${c.esc(r.t)}<small>${dia(r.f)}${hace(r.f)>6?', puede haber cambiado':''}</small></span></button></li>`;
-const lis=(id,f)=>{const a=D.r.map((r,i)=>[r,i]).filter(a=>f(a[0])).sort((a,b)=>b[0].f.localeCompare(a[0].f)).map(a=>li(...a)),u=q(id),n=u.dataset.t||a.length<6?a.length:4;u.innerHTML=a.slice(0,n).join('')+(n<a.length?`<li><button data-t="${id}" class="rgt">Ver los ${a.length}</button></li>`:'')};
-const listas=()=>{lis('#rgA',r=>r.e===0);lis('#rgB',r=>r.e===1);lis('#rgC',r=>r.e>1)};
+// fecha, hora y medio de la última noticia que lo confirma
+const viejo=r=>r.v||hace(r.f)>6,fue=r=>`${dia(r.f)}${r.h?' '+r.h:''}${r.s?.[0]?', '+c.esc(r.s[0][0].split(',')[0]):''}${viejo(r)?'. Puede haber cambiado':''}`;
+const li=(r,i)=>`<li><button data-r="${i}"${r.x==null?' disabled':''}><img src="${IU[ic(r)]}" alt="${EST[r.e]}" width="28" height="28"><span><b>${c.esc(r.n)}</b>${c.esc(r.t)}<small>${fue(r)}</small></span></button></li>`;
+const lis=(id,f)=>{const a=D.r.map((r,i)=>[r,i]).filter(a=>f(a[0])).sort((a,b)=>(b[0].f+(b[0].h||'')).localeCompare(a[0].f+(a[0].h||''))).map(a=>li(...a)),u=q(id),n=u.dataset.t||a.length<6?a.length:4;u.innerHTML=a.slice(0,n).join('')+(n<a.length?`<li><button data-t="${id}" class="rgt">Ver los ${a.length}</button></li>`:'')};
+const listas=()=>{lis('#rgA',r=>r.e===0);lis('#rgB',r=>r.e===1);lis('#rgC',r=>!via(r));lis('#rgD',r=>r.e===4);q('#rgDb').hidden=!D.r.some(r=>r.e===4)};
 function panel(){const N=k=>D.r.filter(r=>r.e===k).length,rv=new Date(D.rev);
   q('#rgS').innerHTML=`<b>${N(0)} puntos por donde no debes pasar</b> y ${N(1)} con restricción`;
-  q('#rgF').textContent=`Esta lista no es automática: se revisó a mano el ${dia(D.rev.slice(0,10))} a las ${hora(rv)} con notas de prensa que citan a Sutran, MTC, Senamhi y COER. Los titulares de abajo sí llegan solos.`;
+  const a=D.av,mudas=a?['MTC','Provías Nacional','Ministerio de Defensa','Indeci','Senamhi','El Tiempo','Andina','RPP','Infobae'].filter(n=>!(a.f?.[n]>a.t-1.5*3600)):[],vj=a&&Date.now()-a.t*1e3>.75*H;
+  q('#rgF').innerHTML=a?`${vj?'<b>Lectura atrasada.</b> ':''}Se lee solo cada 10 minutos de avisos del MTC, Provías, Defensa, Indeci y Senamhi, y de El Tiempo, Andina, RPP e Infobae. Última lectura: ${hace(new Date(a.t*1e3-5*H).toISOString().slice(0,10))>0?dia(new Date(a.t*1e3-5*H).toISOString().slice(0,10))+' ':''}${hora(a.t*1e3)}.${mudas.length?` No responden desde hace más de una hora: ${mudas.join(', ')}.`:''} Si una vía no aparece, no significa que esté libre.`:`No se pudo leer el estado de hoy. Esta es la lista revisada a mano el ${dia(D.rev.slice(0,10))} a las ${hora(rv)}; puede haber cambiado. Se volverá a intentar solo.`;
   avis();
   listas();
   riesgo();rios();tit()}
@@ -101,15 +106,18 @@ function zona(a){const n={};for(const i of a){const p=R.n[R.e[i*K+9]];if(p)n[p]=
 function rios(){const s=est();q('#rgE').innerHTML=s.length?s.map((a,i)=>`<li><button data-s="${i}"><i style="background:${a.l?COL[a.l]:'#2c8a6f'}"></i><span><b>${c.esc(a.n)}</b>Río ${c.esc(a.r)}${a.T?', '+(Date.now()-a.T>12*H?dia(new Date(a.T-5*H).toISOString().slice(0,10))+' ':'')+hora(a.T):''}${a.o?', '+a.o:''}. ${a.s?['Bajo los umbrales','Sobre el umbral amarillo','Sobre el umbral naranja','Sobre el umbral rojo'][a.l]:'Sin umbral publicado'}</span><em>${a.f(a.v)}${a.u}<small>${a.d==null?'':Math.abs(a.d)<a.v*.03?'estable':a.d>0?'▲ subiendo':'▼ bajando'}</small></em></button></li>`).join(''):'<li>No se pudieron leer las estaciones.</li>';
   const vj=O?.generated_at_utc&&Date.now()-Date.parse(O.generated_at_utc)>2.5*H;q('#rgW').textContent=(vj?'Las estaciones están atrasadas: último envío a las '+hora(Date.parse(O.generated_at_utc))+'. ':'')+'Senamhi, vía Observatorio Río Piura, cada hora. COER y PECHP, según la prensa.';
   const g=(O?.rain_now||[]).filter(r=>typeof r.sum_24h_mm==='number').sort((a,b)=>b.sum_24h_mm-a.sum_24h_mm).slice(0,6);q('#rgL').innerHTML=g.length?`<h3>Donde más llovió en 24 horas</h3><p>${g.map(r=>`${c.esc(r.name)}, <b>${Math.round(r.sum_24h_mm)} mm</b>`).join('; ')}.</p>`:''}
-// avisos del COER revisados a mano, cada uno con el titular más nuevo que llega solo cada 20 minutos
-function avis(){const A=[].concat(D.avi||[]),e=q('#rgV'),F={piura:/r[ií]o piura|bajo piura|(?:piura|castilla|catacaos).*evacu|evacu.*(?:piura|castilla|catacaos)/i,chira:/chira|poechos|presa sullana/i};e.hidden=!A.length;
-  e.innerHTML=A.map(v=>{const t0=Date.parse(`${v.f}T${v.h||'00:00'}:00-05:00`),nv=[...(V?.tit||[]).map(a=>({t:a[0]*1e3,h:a[1],u:a[2]})),v.k==='piura'&&c.evp?.()].filter(a=>a&&a.t>t0&&a.u!==v.s[1]&&(F[v.k]?.test(a.h)||a===c.evp?.())&&/alerta|umbral|evacu|desbord|descarga|crecida|caudal|m³/i.test(a.h)).sort((a,b)=>b.t-a.t)[0];
-    return`<div><b>${c.esc(v.n)}</b>${c.esc(v.t)}<small>${c.esc(v.o)}, ${dia(v.f)}${hace(v.f)>0?'. Puede haber cambiado':''}. <a href="${v.s[1]}" target="_blank" rel="noopener">${v.s[0]}</a></small>${nv?`<small>Lo último, ${hora(nv.t)}: <a href="${c.esc(nv.u)}" target="_blank" rel="noopener">${c.esc(nv.h)}</a></small>`:''}</div>`}).join('')}
-function tit(){avis();const t=(V?.tit||[]).slice(0,8);q('#rgT').hidden=!t.length;if(t.length)q('#rgU').innerHTML=t.map(a=>`<li><a href="${c.esc(a[2])}" target="_blank" rel="noopener">${c.esc(a[1])}</a><small>${c.esc(a[3])}, ${dia(new Date(a[0]*1e3-5*H).toISOString().slice(0,10))} ${hora(a[0]*1e3)}</small></li>`).join('')}
+// avisos del COER, uno por río: el comunicado de número más alto, leído solo o revisado a mano, con el titular más nuevo debajo
+const coms=()=>{const M={};for(const v of[].concat(D.avi||[])){const n=/(\d+)-(20\d\d)/.exec(v.o);M[v.k]={...v,c:n?+n[2]*1e3+ +n[1]:0}}
+  for(const a of D.com||[])if(!(M[a.k]?.c>=a.c)){const d=new Date(a.t*1e3-5*H).toISOString(),y=a.d.length>1?a.d.slice(0,-1).join(', ')+' y '+a.d.at(-1):a.d[0];M[a.k]={k:a.k,c:a.c,n:a.n,t:`${y?`Rige en ${y}. `:''}${a.r.map(x=>x+'.').join(' ')}`,o:a.o,f:d.slice(0,10),h:d.slice(11,16),s:a.s,l:a.l}}
+  return Object.values(M).filter(v=>Date.now()-Date.parse(`${v.f}T${v.h||'00:00'}:00-05:00`)<72*H).sort((a,b)=>b.c-a.c)};
+function avis(){const A=coms(),e=q('#rgV'),F={piura:/r[ií]o piura|bajo piura|(?:piura|castilla|catacaos).*evacu|evacu.*(?:piura|castilla|catacaos)/i,chira:/chira|poechos|presa sullana/i};e.hidden=!A.length;
+  e.innerHTML=A.map(v=>{const t0=Date.parse(`${v.f}T${v.h||'00:00'}:00-05:00`),nv=[...(V?.tit||[]),...(D.av?.tit||[])].map(a=>({t:a[0]*1e3,h:a[1],u:a[2]})).concat(v.k==='piura'&&c.evp?.()||[]).filter(a=>a&&a.t>t0&&a.u!==v.s[1]&&(F[v.k]?.test(a.h)||a===c.evp?.())&&/alerta|umbral|evacu|desbord|descarga|crecida|caudal|m³/i.test(a.h)).sort((a,b)=>b.t-a.t)[0];
+    return`<div><b>${c.esc(v.n)}</b>${c.esc(v.t)}<small>${c.esc(v.o)}, ${dia(v.f)}${v.h?' '+v.h:''}${hace(v.f)>0?'. Puede haber cambiado':''}. <a href="${c.esc(v.s[1])}" target="_blank" rel="noopener">${c.esc(v.s[0])}</a></small>${nv?`<small>Lo último, ${Date.now()-nv.t>12*H?dia(new Date(nv.t-5*H).toISOString().slice(0,10))+' ':''}${hora(nv.t)}: <a href="${c.esc(nv.u)}" target="_blank" rel="noopener">${c.esc(nv.h)}</a></small>`:''}</div>`}).join('')}
+function tit(){avis();const vt={},t=[...(D.av?.tit||[]),...(V?.tit||[])].sort((a,b)=>b[0]-a[0]).filter(a=>{const k=a[1].toLowerCase().replace(/^comando fen:\s*/,'').slice(0,48);return vt[k]?0:vt[k]=1}).slice(0,10);q('#rgT').hidden=!t.length;if(t.length)q('#rgU').innerHTML=t.map(a=>`<li><a href="${c.esc(a[2])}" target="_blank" rel="noopener">${c.esc(a[1])}</a><small>${c.esc(a[3])}, ${dia(new Date(a[0]*1e3-5*H).toISOString().slice(0,10))} ${hora(a[0]*1e3)}</small></li>`).join('')}
 
 // la ficha se corre hacia abajo si queda tapada por la barra de arriba
 const pop=(x,y,h)=>{c.popup(x,y,h);setTimeout(()=>{const e=document.querySelector('.maplibregl-popup');if(!e||!c.mob())return;const d=q('#rgH').getBoundingClientRect().bottom+8-e.getBoundingClientRect().top;if(d>0)c.map.panBy([0,-d],{duration:200})},60)};
-const ficha=i=>{const r=D.r[i];pop(r.x,r.y,`<b>${c.esc(r.n)}</b><p><span class="rgk" style="background:${CE[r.e]}">${r.l||EST[r.e]}</span></p><p>${c.esc(r.t)}</p><p class="mut">Reportado hasta el ${dia(r.f)}${hace(r.f)>6?', puede haber cambiado':''}.${r.a?' Ubicación aproximada.':''} Fuente: ${r.s.map(s=>`<a href="${s[1]}" target="_blank" rel="noopener">${s[0]}</a>`).join(', ')}</p>`)};
+const ficha=i=>{const r=D.r[i];pop(r.x,r.y,`<b>${c.esc(r.n)}</b><p><span class="rgk" style="background:${CE[r.e]}">${r.l||EST[r.e]}</span></p>${r.de!=null?`<p>Antes figuraba: ${EST[r.de].toLowerCase()}.</p>`:''}<p>${c.esc(r.t)}</p>${r.e===4?'<p><b>Confirma antes de pasar:</b> puede volver a cerrarse con la lluvia.</p>':''}<p class="mut">Reportado hasta el ${dia(r.f)}${r.h?' a las '+r.h:''}${viejo(r)?', puede haber cambiado':''}.${r.q?' Texto tomado de la noticia, leído solo.':''}${r.a?' Ubicación aproximada.':''} Fuente: ${r.s.map(s=>`<a href="${c.esc(s[1])}" target="_blank" rel="noopener">${c.esc(s[0])}</a>`).join(', ')}</p>`)};
 const fichaQ=i=>{const e=E(i),u=k=>`<span class="rgk" style="background:${COL[k]};color:${k===3||!k?'#fff':'#231c00'}">${NIV[k]}</span>`;pop(e.x,e.y,`<b>${c.esc(nom(e))}</b><p class="mut">${c.esc([e.w<5&&e.q&&rutaN(e.r),e.w<5?'cerca de '+e.p:e.q&&'junto a '+e.p,e.pv].filter(Boolean).join(', '))}</p><p>Riesgo ahora: ${u(+V.n0[i])}</p>${V.tl?`<p>Próximas 24 h: ${u(+V.n1[i])}</p><p>De 24 a 48 h: ${u(+V.n2[i])}</p>`:''}<p>En su cuenca llovieron unos ${V.m0[i]} mm en 24 h${V.tl?`; se esperan ${V.m1[i]} más`:''}.</p><p>${tipo(e.M)}</p><p class="mut">Cálculo por lluvia y relieve, no un reporte. Cuenca de ${e.A<10?String(e.A).replace('.',','):c.nf(e.A)} km².</p>`)};
 const fichaE=i=>{const a=est()[i];pop(a.x,a.y,`<b>${c.esc(a.n)}</b><p class="mut">Río ${c.esc(a.r)}</p><p><b>${a.f(a.v)}${a.u}</b>${a.T?' a las '+hora(a.T):''}${a.d==null?'':`, ${a.d>0?'+':'−'}${a.f(Math.abs(a.d))} en ${a.h} horas`}</p>${a.k?`<p>Medido por el ${a.o}, según <a href="${c.esc(a.k.u)}" target="_blank" rel="noopener">${c.esc(a.k.m)}</a>. El Senamhi mide aparte, en el puente Eguiguren.</p>`:''}${a.s?`<p>Umbrales del Senamhi: amarillo ${a.f(a.t.yellow)}, naranja ${a.f(a.t.orange)}, rojo ${a.f(a.t.red)}.</p>`:''}`)};
 const irA=(x,y,z,f)=>{if(c.mob())alto('min');c.map.easeTo({center:[x,y],zoom:Math.max(z,c.map.getZoom()),duration:700});c.map.once('moveend',f)};
@@ -122,13 +130,13 @@ function arma(){const cs=document.createElement('style');cs.textContent=CSS;docu
   box.innerHTML=`<header id="rgH"><button class="btn" id="rgX">← Ciudad</button><h2>Región</h2><button class="btn" id="rgK">Ver toda</button><button class="btn" id="rgY" aria-label="Ubicarme">Ubicarme</button><div id="rgP" role="group" aria-label="Qué mostrar"><button data-c="dan" aria-pressed="true"><img src="${IU.i0}" alt="">Vías y puentes</button><button data-c="act" aria-pressed="true"><img src="${IU.i2}" alt="">Huaicos activos</button><button data-c="rie" aria-pressed="true"><i></i>Huaicos posibles</button><button data-c="rio" aria-pressed="true"><i style="background:#2c8a6f"></i>Ríos</button><button data-c="llu" aria-pressed="false"><i style="background:linear-gradient(90deg,#003cff 34%,#00e13c 34% 67%,#fff000 67%)"></i>Lluvia ahora</button></div><div id="rgLl" hidden><div>${[['#87cefa','0,1'],['#003cff',1],['#00e13c',5],['#fff000',10],['#ff9600',20],['#f51414',50],['#8c008c',100]].map(a=>`<span style="border-color:${a[0]}">${a[1]}</span>`).join('')}</div>mm por hora. Dentro del círculo, radar UDEP; fuera, pronóstico.</div></header>
 <aside id="rgZ" aria-label="Detalle de la región"><button id="rgG" aria-label="Ampliar o reducir el panel"></button><p id="rgS" class="lead"></p>
 <div class="rgb"><div id="rgV" hidden></div><p class="sm mut" id="rgF"></p><p class="sm"><a href="${SUT}" target="_blank" rel="noopener">Mapa oficial de la Sutran</a>: confirma ahí antes de viajar. Emergencias: <a href="tel:115">115</a> y <a href="tel:116">116</a>.</p>
-<h2>No pases por aquí</h2><ul class="rgl" id="rgA"></ul><h2>Paso con restricción</h2><ul class="rgl" id="rgB"></ul>
+<h2>No pases por aquí</h2><ul class="rgl" id="rgA"></ul><h2>Paso con restricción</h2><ul class="rgl" id="rgB"></ul><div id="rgDb" hidden><h2>Reabiertos hace poco</h2><p class="sm mut">Confirma antes de pasar.</p><ul class="rgl" id="rgD"></ul></div>
 <h2>Huaicos, quebradas y ríos activos</h2><ul class="rgl" id="rgC"></ul>
 <h2>Huaicos y crecidas posibles</h2><p class="sm" id="rgO"></p><div class="rgs" role="group" aria-label="Cuándo"><button data-h="0">Ahora</button><button data-h="1">Próximas 24 h</button><button data-h="2">24 a 48 h</button></div>
 <p class="rgn">${[1,2,3].map(k=>`<span><i style="background:${COL[k]}"></i>${NIV[k]}</span>`).join('')}</p><p class="sm mut" id="rgM"></p><div id="rgR"></div>
 <h2>Ríos ahora</h2><p class="sm mut" id="rgW"></p><ul class="rgl" id="rgE"></ul><div id="rgL" class="sm"></div>
-<section id="rgT" hidden><h2>Últimos titulares</h2><p class="sm mut">Se leen solos de El Tiempo, RPP e Infobae. No están verificados ni puestos en el mapa.</p><ul id="rgU"></ul></section>
-<details><summary>Cómo se calcula</summary><div class="sm"><p><b>Activos.</b> Son reportes publicados, con su fecha y su fuente. Si no aparece un corte, no significa que la vía esté libre.</p>
+<section id="rgT" hidden><h2>Últimos titulares</h2><p class="sm mut">Se leen solos de fuentes oficiales y de prensa. No están verificados.</p><ul id="rgU"></ul></section>
+<details><summary>Cómo se calcula</summary><div class="sm"><p><b>Vías, puentes y quebradas activas.</b> Un programa lee las notas oficiales y de prensa, reconoce el lugar y si se cerró, se restringió o se reabrió, y copia la frase con su fecha y su enlace. Solo marca «reabierto» si la nota lo afirma; si dice «podría» o «se pedirá», no cambia nada. Puede equivocarse o tardar: abre la fuente antes de decidir. La Sutran no permite la lectura automática de su mapa.</p>
 <p><b>Posibles.</b> Con el relieve satelital Copernicus de 30 m salieron ${c.nf(R.c.length)} puntos donde una quebrada cruza una vía o pasa junto a un poblado. Para cada uno se suma la lluvia en su cuenca, medida y prevista, y se compara con la que suele bastar para mover una quebrada (Caine, 1980): 15 mm en 1 hora, 29 en 3, 44 en 6 o 103 en 24. Si llovió mucho los cinco días previos, basta con menos.</p>
 <p><b>¿Funciona?</b> Se probó con 17 activaciones reportadas en diciembre de 2026. En 12 marcaba nivel alto o muy alto ese día. También lo marcaba en el 28 % de los demás días sin reporte. Sirve para saber dónde vigilar, no para asegurar que bajará un huaico.</p>
 <p><b>Huaico o crecida.</b> Lo indica el relieve: mientras más empinada y corta la cuenca, más piedras y lodo puede traer. Esa parte no se pudo comprobar con los casos de este mes.</p>
@@ -140,19 +148,23 @@ function arma(){const cs=document.createElement('style');cs.textContent=CSS;docu
   q('#rgZ').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
     if(d.t){q(d.t).dataset.t=1;listas()}
     else if(d.h){hz=+d.h;S.rie=1;q('[data-c=rie]').setAttribute('aria-pressed',true);riesgo();pinta()}
-    else if(d.r){const r=D.r[d.r];S[r.e<2?'dan':'act']=1;q(`[data-c=${r.e<2?'dan':'act'}]`).setAttribute('aria-pressed',true);pinta();irA(r.x,r.y,11,()=>ficha(+d.r))}
+    else if(d.r){const r=D.r[d.r],k=via(r)?'dan':'act';S[k]=1;q(`[data-c=${k}]`).setAttribute('aria-pressed',true);pinta();irA(r.x,r.y,11,()=>ficha(+d.r))}
     else if(d.e){const a=E(+d.e);irA(a.x,a.y,12.5,()=>fichaQ(+d.e))}
     else if(d.s){const a=est()[d.s];irA(a.x,a.y,11,()=>fichaE(+d.s))}
     else if(d.v){const p=d.v.split(',').map(i=>E(+i)),X=p.map(a=>a.x),Y=p.map(a=>a.y);if(c.mob())alto('min');c.map.fitBounds([[Math.min(...X)-.03,Math.min(...Y)-.03],[Math.max(...X)+.03,Math.max(...Y)+.03]],{padding:20,maxZoom:12.5,duration:700})}};
   c.uno(e=>{if(!ok||!listo)return;const f=c.ico(e.point,['rg-r','rg-e','cz','rg-c']);if(!f)return;const i=f.properties.i,l=f.layer.id;l==='cz'?c.abreB(i):l==='rg-r'?ficha(i):l==='rg-e'?fichaE(i):fichaQ(i);return true});
   c.dos(e=>{if(!ok||!listo)return;const p=e.point;if(c.zona?.(p))return;const f=c.map.queryRenderedFeatures([[p.x-10,p.y-10],[p.x+10,p.y+10]],{layers:['rg-r','rg-e','rg-c','rg-q'].filter(l=>c.map.getLayer(l))}),o=['rg-r','rg-e','rg-c','rg-q'],a=f.sort((a,b)=>o.indexOf(a.layer.id)-o.indexOf(b.layer.id)||(b.properties.n0||0)-(a.properties.n0||0))[0];if(!a){const h=c.ficha?.(e.lngLat.lat,e.lngLat.lng);if(h)pop(e.lngLat.lng,e.lngLat.lat,h);return}const i=a.properties.i;a.layer.id==='rg-r'?ficha(i):a.layer.id==='rg-e'?fichaE(i):fichaQ(i)});
 }
-async function trae(){const[a,b]=await Promise.allSettled([js(RAW+'?m='+Math.floor(Date.now()/3e5)),js(OB)]);
+// lo que se lee solo manda sobre la lista de partida, salvo que esta se haya corregido a mano después de la última lectura
+const une=(B,a)=>a?.v===1&&a.r?.length&&a.rev>=B.rev&&a.r.every(r=>EST[r.e]&&r.n&&r.f&&r.s?.length)?{...B,r:a.r,com:a.com||[],av:a}:{...B,av:null};
+const cinco=()=>'?m='+Math.floor(Date.now()/3e5);
+async function trae(){const[a,b,d]=await Promise.allSettled([js(RAW+cinco()),js(OB),js(AVI+cinco())]);
+  if(d.status==='fulfilled'&&d.value.t>(D.av?.t||0)){const n=une(D0,d.value);if(n.av){D=n;if(listo){c.map.getSource('rg-r').setData(c.FC(puntos()));c.map.getSource('rg-cor').setData(c.FC(cortes()));panel()}}}else if(listo&&D.av)panel();
   if(a.status==='fulfilled'&&a.value.v===R.id&&a.value.n0?.length===R.c.length)V=a.value;if(b.status==='fulfilled')O=b.value;
   if(!listo)return;datos();const s=est();c.map.getSource('rg-e').setData(c.FC(s.map((e,i)=>c.PT(e.x,e.y,{i,g:'rge'+e.l,n:`${e.n}\n${e.f(e.v)}${e.u}`}))));
   c.map.getSource('rg-sen').setData(c.FC(senamhi().map(z=>({type:'Feature',properties:{l:z.level},geometry:{type:'Polygon',coordinates:[[...z.outline,z.outline[0]]]}}))));riesgo();rios();tit();pinta()}
 async function abre(x){c=x;if(ok)return;ok=true;c.$('app').classList.add('reg');
-  try{if(!R){[R,D]=await Promise.all([js(x.base+'region.json?v='+x.v),js(x.base+'reportes.json?m='+Math.floor(Date.now()/3e5))]);arma();capas();listo=true;panel();trae()}}catch(e){ok=false;R=null;c.$('app').classList.remove('reg');throw e}
+  try{if(!R){let a;[R,D0,a]=await Promise.all([js(x.base+'region.json?v='+x.v),js(x.base+'reportes.json'+cinco()),js(AVI+cinco()).catch(()=>null)]);D=une(D0,a);arma();capas();listo=true;panel();trae()}}catch(e){ok=false;R=null;c.$('app').classList.remove('reg');throw e}
   box.hidden=false;lluv(c.$('lR').checked);for(const l of idsC)c.vis(l,false);alto(c.mob()||c.quieto()?'min':'mid');nombres(true);pinta();if(!c.quieto())todo();history.replaceState(null,'','#region');clearInterval(tm);tm=setInterval(()=>{if(!document.hidden&&ok)trae()},3e5)}
 // los nombres de los distritos se apartan de los iconos de la región
 let fD=null;function nombres(o){const m=c.map;if(!m.getLayer('dis'))return;if(o){fD??=m.getFilter('dis');m.setFilter('dis',null)}else m.setFilter('dis',fD);m.setLayoutProperty('dis','text-variable-anchor',o?['top','bottom','right','left','top-right','top-left','bottom-right','bottom-left']:['center','top','bottom','left','right','top-left','top-right','bottom-left','bottom-right']);m.setLayoutProperty('dis','text-radial-offset',o?1:.35);o?m.moveLayer('dis'):m.moveLayer('dis','lug')}

@@ -299,7 +299,7 @@ def main(ent, sal, todo):
     except (OSError, ValueError):
         A = {}
     ahora, L, C, E, U, F = time.time() * 1000, [], [], [], {x['u']: x for x in A.get('pt') or []}, dict(A.get('f') or {})
-    vistas = list(A.get('an') or [])
+    vistas, O = list(A.get('an') or []), {y['u']: y for y in A.get('co') or []}
     P = [('El Tiempo', lambda: tiempo('per_page=40')), ('Andina', lambda: andina(vistas))]
     if not A.get('l'):
         P.append(('El Tiempo', lambda: tiempo('per_page=60&search=caudal')))
@@ -325,6 +325,7 @@ def main(ent, sal, todo):
     if clave := os.environ.get('X_BEARER_TOKEN', '').strip():
         try:
             for texto, pub, url in equis(x, clave, ahora):
+                O[url] = {'t': int(pub.timestamp() * 1000), 'h': texto[:1500], 'u': url}  # lo lee region/avisos.py
                 r = reporte(texto, pub, url)
                 L += [y for y in r if LUGAR.search(y['l'])]
                 C += [y for y in r if not LUGAR.search(y['l'])]
@@ -351,7 +352,7 @@ def main(ent, sal, todo):
         E.append(A['ev'])
     E = sorted((e for e in E if ahora - 24 * 36e5 < e['t'] <= ahora + 3e5), key=lambda e: e['t'])
     arriba = {(y['t'], y['l']): y for y in (A.get('a') or []) + C if y['t'] > ahora - 30 * 36e5}
-    json.dump({'v': 1, 'rev': int(ahora), 'f': F, 'an': vistas[-40:], 'x': x, 'a': sorted(arriba.values(), key=lambda y: y['t']), 'l': junta(A.get('l') or [], L, ahora), 'ev': E[-1] if E else None,
+    json.dump({'v': 1, 'rev': int(ahora), 'f': F, 'an': vistas[-40:], 'x': x, 'co': sorted((y for y in O.values() if y['t'] > ahora - 48 * 36e5), key=lambda y: y['t'])[-25:], 'a': sorted(arriba.values(), key=lambda y: y['t']), 'l': junta(A.get('l') or [], L, ahora), 'ev': E[-1] if E else None,
                'pt': sorted((x for x in U.values() if ahora - 72 * 36e5 < x['t'] <= ahora + 3e5), key=lambda x: -x['t'])[:3]}, open(sal, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 
 

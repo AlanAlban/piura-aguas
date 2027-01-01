@@ -1,6 +1,6 @@
-# Calcula el riesgo de quebradas de toda la región, junta titulares y prepara el pronóstico del tiempo (clima.json).
+# Lee solo el estado de vías y puentes y los avisos del COER, calcula el riesgo de quebradas de toda la región, junta titulares y prepara el pronóstico del tiempo (clima.json).
 # Los deja en la rama "region".
-# Lo lanza "vigia" cada 20 minutos. El horario de abajo es solo un respaldo: GitHub se salta muchas ejecuciones programadas.
+# Lo lanza "vigia" cada 10 minutos. El horario de abajo es solo un respaldo: GitHub se salta muchas ejecuciones programadas.
 # Cada corrida suele durar menos de un minuto; si la fuente de lluvia está lenta, unos cinco.
 # Para apagarlo: pestaña Actions > region > "···" > Disable workflow. Se detiene solo en la fecha FIN.
 name: region
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['region/leer.py', 'region/clima.py', 'region/region.json', '.github/workflows/region.yml']
+    paths: ['region/leer.py', 'region/avisos.py', 'region/clima.py', 'region/region.json', 'region/reportes.json', 'puentes.json', '.github/workflows/region.yml']
   schedule:
     - cron: '11,41 * * * *'
 permissions:
@@ -41,9 +41,14 @@ jobs:
           mkdir sal && cd sal && git init -q -b region
           git config user.name region; git config user.email region@users.noreply.github.com
           git remote add o "$REMOTO"
-          if git fetch -q --depth 1 o region 2> /dev/null; then for f in vivo.json lluvia.json clima.json pluvio.json agua.json; do git show FETCH_HEAD:$f > $f 2> /dev/null || rm -f $f; done; fi
+          if git fetch -q --depth 1 o region 2> /dev/null; then for f in vivo.json lluvia.json clima.json pluvio.json agua.json avisos.json avisos0.json; do git show FETCH_HEAD:$f > $f 2> /dev/null || rm -f $f; done; fi
           echo "rama leída a los $SECONDS s"
-          python3 ../region/leer.py ../region .
+          # vías, puentes y avisos del COER: se leen aparte, para que un fallo no frene el cálculo de quebradas ni al revés
+          git fetch -q --depth 1 o datos 2> /dev/null && git show FETCH_HEAD:rio.json > rio.json 2> /dev/null || rm -f rio.json
+          timeout 100 python3 ../region/avisos.py ../region . || echo 'avisos: se conserva lo anterior'
+          rm -f rio.json
+          echo "avisos listos a los $SECONDS s"
+          python3 ../region/leer.py ../region . || { echo 'quebradas: se conserva lo anterior'; falla=1; }
           # pronóstico del tiempo: solo si hay una corrida nueva de los modelos; si falla, se conserva el anterior
           if python3 ../region/clima.py . --falta; then
             pip install -q --only-binary :all: eccodes==2.51.0 eccodeslib==2.50.2.38 && timeout 150 python3 ../region/clima.py . || echo 'pronóstico: se conserva el anterior'
@@ -52,7 +57,7 @@ jobs:
           # una sola confirmación, sin historial
           git add ./*.json
           c=$(git commit-tree "$(git write-tree)" -m region)
-          for i in 1 2 3; do git push -q -f o "$c":refs/heads/region && exit 0; sleep $((i * 5)); done; exit 1
+          for i in 1 2 3; do git push -q -f o "$c":refs/heads/region && exit ${falla:-0}; sleep $((i * 5)); done; exit 1
       - name: Revivir vigia si no hay ningún turno en marcha
         if: ${{ !cancelled() && steps.fecha.outputs.sigue == 'si' }}
         env:

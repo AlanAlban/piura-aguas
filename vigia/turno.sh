@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Un turno del lector: mira el radar cada PASO segundos durante MIN minutos y publica cada barrido nuevo en la rama "datos"
 # (vivo.json, y nubes.json con el movimiento de las tormentas). Cada cuatro vueltas busca además cifras oficiales nuevas del caudal del río (rio.json),
-# y cada 20 minutos lanza el cálculo regional (region.yml), porque GitHub se salta muchas de sus ejecuciones programadas.
+# y cada 10 minutos lanza el cálculo regional (region.yml), porque GitHub se salta muchas de sus ejecuciones programadas.
 # Termina antes si llega FIN o si se desactiva el flujo vigia en GitHub. Lo llama .github/workflows/vigia.yml.
 # Deja sigue=si en GITHUB_OUTPUT cuando corresponde lanzar otro turno.
 set -u
@@ -51,8 +51,8 @@ while :; do
     sube caudal
   fi
   v=$((v + 1))
-  if [ $(($(date +%s) / 1200)) != $reg ]; then
-    if timeout 30 gh workflow run region.yml -R "$REPO" --ref main > /dev/null 2> fallo.txt; then reg=$(($(date +%s) / 1200)); echo "$(date -u +%T) cálculo regional lanzado"
+  if [ $(($(date +%s) / 600)) != $reg ]; then
+    if timeout 30 gh workflow run region.yml -R "$REPO" --ref main > /dev/null 2> fallo.txt; then reg=$(($(date +%s) / 600)); echo "$(date -u +%T) cálculo regional lanzado"
     else echo "$(date -u +%T) no se pudo lanzar el cálculo regional: $(tail -n 1 fallo.txt)"; fi
   fi
   n=$(date +%s)
