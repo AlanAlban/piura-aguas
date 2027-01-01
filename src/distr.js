@@ -8,7 +8,7 @@ const zOk=()=>mode==='live'&&!!ZD.a&&now()-ZD.a.h*H<12*H;
 async function zAgua(f){if(!ZD.m||!f&&now()-ZD.ta<6e5)return false;ZD.ta=now();try{const j=await rama('region','agua.json',v=>v.t*1e3>now()-5e6,zoU);if(j?.g?.length&&j.h!==ZD.a?.h+0){ZD.a=j;zNod();return true}}catch{}return false}
 // carga la lista de zonas una vez y los cuadros que se ven
 async function zVe(f){if(!ready||mode!=='live'||!f&&(map.getZoom()<9.5||!zFuera()))return;
-  if(!ZD.m){if(now()-ZD.tm<2e4)return;ZD.tm=now();try{const m=await js(zUrl('zonas.json'));ZD.B=m.b.map(b=>({n:b[0],st:b[1],lat:b[2],lon:b[3],d:b[4],h:b[5].map(v=>v/100),a:b[6],z:1}));ZD.m=m;await zAgua(1)}catch{return}}
+  if(!ZD.m){if(now()-ZD.tm<2e4)return;ZD.tm=now();try{const m=await js(zUrl('zonas.json'));ZD.B=m.b.map(b=>({n:b[0],st:b[1],lat:b[2],lon:b[3],d:b[4],h:b[5].map(v=>v/100),a:b[6],zd:1}));ZD.m=m;await zAgua(1)}catch{return}}
   else zAgua();
   if(map.getZoom()>=11){const b=map.getBounds(),r=y=>Math.floor((-3.95-y)*3600/ZQ),c=x=>Math.floor((x+81.4)*3600/ZQ),L=[];for(let y=r(b.getNorth());y<=r(b.getSouth());y++)for(let x=c(b.getWest());x<=c(b.getEast());x++){const k=y+'_'+x;if(ZD.m.t[k]&&!ZD.T.has(k)){ZD.T.set(k,null);L.push(k)}}
     await Promise.all(L.map(async k=>{try{const j=await js(zUrl(k+'.json')),i=await un(j.i,'deflate'),l=await un(j.l,'deflate'),[y,x]=k.split('_').map(Number);const I=new Uint16Array(i.buffer.slice(0));for(let e=j.n;e<l.length;e++)l[e]=l[e]+l[e-j.n];ZD.T.set(k,{k,n:j.n,i:I,l,d:new Float32Array(ZQ*ZQ),la:-3.95-y*ZQ/3600,lo:-81.4+x*ZQ/3600,q:''})}catch{ZD.T.delete(k)}}))}
