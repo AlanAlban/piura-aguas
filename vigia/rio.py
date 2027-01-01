@@ -258,6 +258,13 @@ def puente(titulo, pub, url, medio):
         return {'t': int(pub.timestamp() * 1000), 'h': t[:160], 'u': url, 'm': medio}
 
 
+def repetida(x, L):
+    """La prensa a veces vuelve a publicar un comunicado con otra hora: el 31 de diciembre Andina dio a las 21:35 las tres cifras
+    del reporte de las 9:00 como si fueran de las 21:00. Una cifra idéntica en el mismo lugar entre 3 y 36 horas después no se toma como nueva,
+    salvo que la dé el propio COER en su cuenta."""
+    return x['m'] != MX and next((y for y in L if y['l'] == x['l'] and y['q'] == x['q'] and 3 * 36e5 <= x['t'] - y['t'] <= 36 * 36e5), None)
+
+
 def junta(ant, nuevas, ahora):
     """Una lectura por hora y lugar, de los últimos 5 días. Un salto fuera de lo posible espera a que otra nota lo repita."""
     R = {(x['t'], x['l']): x for x in ant if x['t'] > ahora - 120 * 36e5}
@@ -271,7 +278,11 @@ def junta(ant, nuevas, ahora):
             print('se deja fuera por salto:', x, file=sys.stderr)
             continue
         R[k] = x
-    return sorted(R.values(), key=lambda x: x['t'])
+    T = sorted(R.values(), key=lambda x: x['t'])
+    for x in T:
+        if y := repetida(x, T):
+            print('se deja fuera por repetida:', x, 'igual a', y['u'], file=sys.stderr)
+    return [x for x in T if not repetida(x, T)]
 
 
 def main(ent, sal, todo):
