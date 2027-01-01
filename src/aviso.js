@@ -1,7 +1,7 @@
 /* ---------- Aviso propio: empieza a llover ----------
    Sale de la serie del radar de la UDEP, barrido a barrido, así que la hora de inicio es la misma para todos, también para quien entra después.
    Empieza con dos barridos seguidos de 0,5 mm/h o más en la media de la ciudad, o con uno de 2,5 en la media o sobre uno de sus tres pluviómetros,
-   y termina tras 20 minutos con la media por debajo de 0,3. El radar se lee cada 2 minutos y se publica unos 5 minutos después del barrido. */
+   y termina tras 20 minutos con la media por debajo de 0,3. El radar se lee cada minuto y se publica unos 5 minutos después del barrido. */
 const AV_Z=['el norte','el centro','Veintiséis de Octubre','Castilla','el sur','Catacaos'],AV_V=20*6e4;
 function llEp(){const S=st.vr?.ser;if(!S)return null;let e=null,p=0,pt=0,u=0;
   for(const x of S){const c=x[3][0]*rf,v=Math.max(c,Math.max(...x[2])*rf);if(c>=.3||v>=2.5)u=x[0];if(e&&x[0]-u>AV_V)e=null;

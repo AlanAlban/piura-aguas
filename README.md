@@ -88,7 +88,7 @@ Los cierres están en `puentes.json`. Para cambiar uno, edita ese archivo en Git
 - Los rayos salen de un satélite: margen de unos 5 km, no distingue si tocaron tierra y no los ve todos (la NOAA midió que detecta cerca del 85 %). Cuentan como «en ciudad» los destellos cuya luz llegó a menos de 8 km del centro.
 - No encontramos una fuente en vivo de cierres de puentes: se muestra lo que publica la prensa, con su fecha.
 - No hay una fuente pública en vivo de cortes de luz: se muestran reportes de prensa con su fecha y las marcas que cada quien guarda en su dispositivo.
-- El radar de la UDEP lo lee un proceso de GitHub Actions (`vigia/`), que deja las cifras en la rama `datos`. Funciona sin parar: cada turno dura unas 5 horas y media, revisa cada 2 minutos si hay un barrido nuevo y al terminar lanza el siguiente. Se apaga solo al acabar el 7 de enero de 2027; para cambiar la fecha, edita `FIN` en `.github/workflows/vigia.yml`. Para apagarlo antes: Actions, vigia, Disable workflow (se detiene en unos 2 minutos). Si GitHub corta un turno, vuelve a lanzarlo con Run workflow; hay un respaldo cada hora, pero GitHub no garantiza sus tareas programadas.
+- El radar de la UDEP lo lee un proceso de GitHub Actions (`vigia/`), que deja las cifras en la rama `datos`. Funciona sin parar: cada turno dura unas 5 horas y media, revisa cada minuto si hay un barrido nuevo y al terminar lanza el siguiente. Cada archivo queda repetido en `a0/` a `a7/` porque GitHub sirve copias de hasta 5 minutos: la página pide una carpeta distinta cada minuto y antes mira `hora.json` para no descargar lo que no cambió. Se apaga solo al acabar el 7 de enero de 2027; para cambiar la fecha, edita `FIN` en `.github/workflows/vigia.yml`. Para apagarlo antes: Actions, vigia, Disable workflow (se detiene en unos 2 minutos). Si GitHub corta un turno, vuelve a lanzarlo con Run workflow; hay un respaldo cada hora, pero GitHub no garantiza sus tareas programadas.
 - La malla no ve muros, sacos de arena ni motobombas.
 
 ## Cómo se decide el aviso de lluvia
@@ -132,7 +132,7 @@ Relieve Copernicus GLO-30 (ESA). Edificios, calles y barrios de Overture Maps y 
 
 ## Aviso automático cuando empieza a llover
 
-`src/aviso.js` revisa cada barrido nuevo del radar de la UDEP (se lee cada 2 minutos; se publica unos 5 minutos después de medirse).
+`src/aviso.js` revisa cada barrido nuevo del radar de la UDEP (se lee cada minuto; se publica unos 5 minutos después de medirse).
 Empieza una lluvia con dos barridos seguidos de 0,5 mm/h o más en la media de la ciudad, o con uno de 2,5; termina tras 20 minutos por debajo de 0,3.
 Avisa una vez por lluvia, otra si pasa a fuerte y otra si pasa a extrema. El cartel sale siempre; el sonido y la notificación, si la persona
 toca la campana. Solo funciona con la página abierta: para avisar con la página cerrada haría falta un servicio de mensajes aparte.

@@ -157,14 +157,14 @@ def sin_irse(G, reg):
     return {'h': te, 'n': [len(la), len(lo)], 'g': [np.rint(S[-1 - 6 * q] * 2).astype(int).tolist() for q in range(13)]}  # medios milímetros
 
 
-DONDE = r'piura|talara|sullana|paita|sechura|morrop|chulucanas|ayabaca|huancabamba|tambo ?grande|m[aá]ncora|catacaos|huarmaca|canchaque|lancones|suyo|las lomas|pari[ñn]as|fr[ií]as|los [oó]rganos|el alto|curumuy|cura mori|sapillica|paimas|r[ií]o seco|quiroz|macar[aá]|bajo piura'
-QUE = r'puente|carretera|panamericana|\bv[ií]as?\b|huaico|quebrada|desbord|aislad|derrumb|deslizam|socav|colaps|bloquea|interrump|tr[aá]nsito|evacu|inunda|arrastr'
+DONDE = r'piura|talara|sullana|paita|sechura|morrop|chulucanas|ayabaca|huancabamba|tambo ?grande|m[aá]ncora|catacaos|huarmaca|canchaque|lancones|suyo|las lomas|pari[ñn]as|fr[ií]as|los [oó]rganos|el alto|curumuy|cura mori|sapillica|paimas|r[ií]o seco|quiroz|macar[aá]|bajo piura|chira|poechos|marcavelica|querecotillo|tamarindo|vichayal|amotape|col[aá]n'
+QUE = r'puente|carretera|panamericana|\bv[ií]as?\b|huaico|quebrada|desbord|aislad|derrumb|deslizam|socav|colaps|bloquea|interrump|tr[aá]nsito|evacu|inunda|arrastr|alerta roja|umbral|caudal|descarga|crecida|lluvias? .*(?:intens|extrem)'
 NO = r'2017|1983|f[uú]tbol|bono|pron[oó]stico del clima'
 
 
 def titulares():
     V, malas = [], []
-    F = [('El Tiempo', 'https://eltiempo.pe/news.xml'), ('RPP', 'https://rpp.pe/rss'), ('Infobae', 'https://www.infobae.com/arc/outboundfeeds/news-sitemap/category/peru/?outputType=xml')]
+    F = [('El Tiempo', 'https://eltiempo.pe/news.xml'), ('Andina', 'https://andina.pe/agencia/news-sitemap.xml'), ('RPP', 'https://rpp.pe/rss'), ('Infobae', 'https://www.infobae.com/arc/outboundfeeds/news-sitemap/category/peru/?outputType=xml')]
     for n, u in F:
         try:
             s = medido(n, baja, u, 20).decode('utf-8', 'ignore')
@@ -183,8 +183,14 @@ def titulares():
                     V.append([int(f), t[:160], l[:400], n])
         except Exception as e:
             malas.append(f'{n}: {type(e).__name__}')
-    V.sort(reverse=True)
-    return V[:14], malas
+    # un medio a veces repite horas después el mismo comunicado: si da la misma cifra de caudal, queda solo la primera nota
+    L, vistas = [], set()
+    for x in sorted(V):
+        k = {(x[3], re.sub(r'\D', '', n)) for n in re.findall(r'(\d[\d.,  ]*)\s*m[³3]', x[1])}
+        if not k or not k <= vistas:
+            L.append(x)
+        vistas |= k
+    return L[::-1][:14], malas
 
 
 def main():
@@ -212,7 +218,7 @@ def main():
     if malas:
         f['tit'] = malas
     ant = lee('vivo.json')
-    if len(malas) == 3 and ant:
+    if len(malas) == 4 and ant:
         V = ant.get('tit', [])
     if not G and not hay:
         print('sin lluvia de ninguna fuente:', f)

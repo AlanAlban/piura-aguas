@@ -1,16 +1,31 @@
 {
- "rev": "2026-12-31T09:50-05:00",
- "avi": {
-  "n": "Evacúa si vives en zonas bajas o junto al río Piura",
-  "t": "A las 8:00 el puente Sánchez Cerro marcó 1 930 m³/s, sobre el umbral rojo. Rige en Piura, Castilla, Catacaos, Cura Mori, El Tallán, La Arena, La Unión, Vice, Bernal, Bellavista de la Unión, Cristo Nos Valga y Rinconada Llicuar. Aléjate de riberas, diques y puentes.",
-  "o": "Comunicado 05-2026 del COER Piura",
-  "f": "2026-12-31",
-  "h": "08:00",
-  "s": [
-   "El Tiempo",
-   "https://eltiempo.pe/local/alerta-roja-en-piura-piden-evacuar-zonas-de-riesgo-tras-crecida-del-rio-a-1930-m%C2%B3-s/"
-  ]
- },
+ "rev": "2026-12-31T22:57-05:00",
+ "avi": [
+  {
+   "n": "Evacúa si vives en zonas bajas o junto al río Piura",
+   "t": "A las 8:00 el puente Sánchez Cerro marcó 1 930 m³/s, sobre el umbral rojo. Rige en Piura, Castilla, Catacaos, Cura Mori, El Tallán, La Arena, La Unión, Vice, Bernal, Bellavista de la Unión, Cristo Nos Valga y Rinconada Llicuar. Aléjate de riberas, diques y puentes.",
+   "o": "Comunicado 05-2026 del COER Piura",
+   "f": "2026-12-31",
+   "h": "08:00",
+   "s": [
+    "El Tiempo",
+    "https://eltiempo.pe/local/alerta-roja-en-piura-piden-evacuar-zonas-de-riesgo-tras-crecida-del-rio-a-1930-m%C2%B3-s/"
+   ],
+   "k": "piura"
+  },
+  {
+   "k": "chira",
+   "n": "Alerta roja en el Bajo Chira: aléjate del río Chira",
+   "t": "A las 9:00 la presa Sullana soltaba 4 125 m³/s y el caudal podía seguir subiendo río abajo. Rige en las riberas de Marcavelica, Salitral, Querecotillo, Miguel Checa e Ignacio Escudero (Sullana), y de Vichayal, Amotape, Tamarindo, La Huaca y El Arenal (Paita). Retira animales y pertenencias, y no cruces el río.",
+   "o": "Comunicado 06-2026 del COER Piura",
+   "f": "2026-12-31",
+   "h": "09:00",
+   "s": [
+    "El Tiempo",
+    "https://eltiempo.pe/local/alerta-roja-en-el-bajo-chira-presa-sullana-descarga-4125-m%C2%B3-s-y-advierten-que-el-caudal-seguira-aumentando/"
+   ]
+  }
+ ],
  "r": [
   {
    "k": "puente",
@@ -209,15 +224,15 @@
    "x": -79.9244,
    "y": -5.328,
    "f": "2026-12-30",
-   "t": "El 29 tenía paso restringido. La noche del 30 la corriente arrastró una miniván: cinco rescatados y al menos seis desaparecidos. No intentes cruzar.",
+   "t": "La noche del 30 la corriente arrastró una miniván con unos 14 pasajeros. El 31 hallaron con vida a una mujer; buscan a otras cinco personas. No intentes cruzar.",
    "s": [
+    [
+     "Infobae, 31 dic.",
+     "https://www.infobae.com/peru/2026/12/30/lluvias-y-huaicos-en-vivo-tumbes-piura-lambayeque-lima-y-arequipa-soportan-el-fenomeno-el-nino-hoy-miercoles-30-de-diciembre/"
+    ],
     [
      "RPP, 31 dic.",
      "https://rpp.pe/peru/piura/piura-rio-seco-arrastra-minivan-y-deja-seis-desaparecidos-noticia-1725088"
-    ],
-    [
-     "Piura Virtual, 28 dic.",
-     "https://piuravirtual.com/carretera-la-matanza-huancabamba-cortada-rio-seco-kilometro-29-sutran-27-diciembre-2026/"
     ]
    ],
    "l": "No cruces"
@@ -238,6 +253,21 @@
     [
      "RPP, 31 dic.",
      "https://rpp.pe/peru/piura/piura-rio-seco-arrastra-minivan-y-deja-seis-desaparecidos-noticia-1725088"
+    ]
+   ]
+  },
+  {
+   "k": "via",
+   "e": 0,
+   "n": "Dren Froilán Alama, hacia San Francisco de Paccha",
+   "x": null,
+   "y": null,
+   "f": "2026-12-30",
+   "t": "La noche del 30 el agua arrastró un carro funerario en el camino desde Piura, en Tambogrande. No intentes cruzar. Sin ubicación exacta.",
+   "s": [
+    [
+     "RPP, 31 dic.",
+     "https://rpp.pe/peru/piura/piura-pobladores-y-familiares-trasladan-ataud-en-hombros-en-medio-de-inundacion-en-paccha-noticia-1725202"
     ]
    ]
   },
