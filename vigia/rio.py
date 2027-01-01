@@ -24,6 +24,9 @@ OTRO = re.compile(r'tambogrande|chulucanas|[ñn][áa]cara|eguiguren|chira|sullan
 # frases que no son una lectura: umbrales, pronósticos, comparaciones con otros años
 NO = re.compile(r'podr[ií]a|prev[ée]|pron[óo]stic|se espera|estima|alcanzar[ií]a|llegar[ií]a|a partir de|desde los|establecid[oa] en|valor referencial|2017|2023|1998|1983|hist[óo]ric|capacidad|por encima|por debajo|supera(?:r)? en|diferencia|aument[óo] en|reducci[óo]n', re.I)
 
+UMB = re.compile(r',\s*(?:(?:y|con lo que|por lo que|lo que)\s+)?(?:super|rebas|sobrepas|por encima|por debajo|ubic|a solo|a \d)(?:[^,;]|,(?=\d))*?\bumbral\b(?:[^,;]|,(?=\d))*', re.I)
+EST = re.compile(r'(?:estaci[óo]n\s+)?(?:(?:en|puente|pte\.?|presa(?: derivadora)?|r[ií]o piura(?: en)?)\s+)*(s[áa]nchez\s+cerro|(?:los\s+)?ejidos|tambo\s?grande|chulucanas)\s*:?\s*', re.I)
+
 
 CUENTA, MX, TOPE_X = 'CoerPiuraRegion', 'COER en X', 300  # TOPE_X: publicaciones por día, como mucho 1,50 dólares
 
@@ -63,6 +66,9 @@ def lecturas(cuerpo, pub, url, medio):
         # «Proyecto Especial Chira Piura» es quien mide, no el río Chira
         f0 = re.sub(r'(?:Proyecto\s+)?Especial\s+Chira[\s-]+Piura', 'PECHP', f0, flags=re.I)
         for f in re.split(r',?\s+mientras (?:que|tanto)\b|;|,\s+en tanto\b', f0):
+            # «… registró 2,014 m³/s, superando el umbral de alerta roja establecido en 1,900 m³/s»: el umbral se aparta, no anula la lectura
+            if NO.search(f) or len(Q.findall(f)) > 1:
+                f = UMB.sub('', f)
             q = [(m.start(), m.end(), numero(m[1])) for m in Q.finditer(f)]
             h = [(m.start(), m.end(), int(m[1] or m[4]), int(m[2] or m[5] or 0), (m[3] or m[6] or '').lower().replace(' ', '').replace('.', '')) for m in HORA.finditer(f)]
             h = [x for x in h if x[2] < 24 and x[3] < 60]
@@ -109,6 +115,37 @@ def lecturas(cuerpo, pub, url, medio):
                 R.setdefault(k, {'t': k, 'q': round(v, 1), 'l': 'puente Sánchez Cerro' if re.search(r'cerro', f, re.I) else 'presa Los Ejidos',
                                  'o': 'COER' if re.search(r'\bCOER\b|Operaciones de Emergencia', f) else 'PECHP' if 'PECHP' in f else 'COER' if re.search(r'\bCOER\b', cuerpo) else 'PECHP', 'u': url, 'm': medio})
     return list(R.values())
+
+
+def listas(cuerpo, pub, url, medio):
+    """«…registraron incrementos a las 10:00 de la mañana. Chulucanas: 1,103.0 m³/s. Tambogrande: … Puente Sánchez Cerro: …».
+    La hora es la última que se dijo antes de la lista, en una frase que habla de las estaciones o del reporte."""
+    R, h, sitio = [], None, None
+    for f in frases(cuerpo):
+        m = EST.match(f)
+        v = re.match(NUM + r'\s*m\s?[³3]\s?/\s?s', f[m.end():] if m else f, re.I)
+        if m and (v or m.end() == len(f)):
+            sitio = m[1].lower()
+        elif not v:
+            H = {(int(a or c), int(b or d or 0), (e or g or '').lower().replace(' ', '').replace('.', '')) for a, b, e, c, d, g in HORA.findall(f)}
+            # otra hora en medio («en comparación con el reporte de las 8:00») ya no corresponde a la lista
+            if H:
+                h = next(iter(H)) if len(H) == 1 and re.search(r'estaciones|reporte|valores|monitoreo', f, re.I) and not re.search(r'ayer|anterior|comparaci|previo', f, re.I) else None
+            sitio = None
+            continue
+        if v and sitio and h:
+            H, M, z = h
+            H = H + 12 if z in ('pm', 'delatarde', 'delanoche') and H < 12 else 0 if z in ('am', 'delamadrugada', 'delamañana') and H == 12 else H
+            q = numero(v[1])
+            if H < 24 and M < 60 and q and 20 <= q <= 6000:
+                t = pub.replace(hour=H, minute=M, second=0, microsecond=0)
+                if t > pub + dt.timedelta(minutes=5):
+                    t -= dt.timedelta(days=1)
+                if pub - t <= dt.timedelta(hours=10):
+                    R.append({'t': int(t.timestamp() * 1000), 'q': round(q, 1), 'l': 'puente Sánchez Cerro' if 'cerro' in sitio else 'presa Los Ejidos' if 'ejidos' in sitio else 'Tambogrande' if 'tambo' in sitio else 'Chulucanas',
+                              'o': 'COER' if re.search(r'\bCOER\b', cuerpo) else 'PECHP', 'u': url, 'm': medio})
+            sitio = None
+    return R
 
 
 def tablas(cuerpo, pub, url, medio):
@@ -242,7 +279,7 @@ def main(ent, sal, todo):
         A = json.load(open(ent, encoding='utf-8'))
     except (OSError, ValueError):
         A = {}
-    ahora, L, E, U, F = time.time() * 1000, [], [], {x['u']: x for x in A.get('pt') or []}, dict(A.get('f') or {})
+    ahora, L, C, E, U, F = time.time() * 1000, [], [], [], {x['u']: x for x in A.get('pt') or []}, dict(A.get('f') or {})
     vistas = list(A.get('an') or [])
     P = [('El Tiempo', lambda: tiempo('per_page=40')), ('Andina', lambda: andina(vistas))]
     if not A.get('l'):
@@ -256,6 +293,8 @@ def main(ent, sal, todo):
                 if not re.match(r'https://(?:[a-z]+\.)?(?:eltiempo|rpp|infobae|andina)\.(?:pe|com)/', url):
                     continue
                 L += lecturas(cuerpo, pub, url, m) + tablas(cuerpo, pub, url, m)
+                for y in listas(cuerpo, pub, url, m):
+                    (L if LUGAR.search(y['l']) else C).append(y)
                 if e := evacua(titulo, pub, url, m):
                     E.append(e)
                 if e := puente(titulo, pub, url, m):
@@ -263,7 +302,7 @@ def main(ent, sal, todo):
             bien, F[medio] = bien + 1, int(ahora)
         except Exception as e:
             print(f'{medio}: {type(e).__name__} {e}', file=sys.stderr)
-    x, C = dict(A.get('x') or {}), []
+    x = dict(A.get('x') or {})
     if clave := os.environ.get('X_BEARER_TOKEN', '').strip():
         try:
             for texto, pub, url in equis(x, clave, ahora):
