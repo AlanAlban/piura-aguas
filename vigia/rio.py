@@ -6,6 +6,8 @@ El COER y el PECHP miden en el puente Sánchez Cerro y la presa Los Ejidos. Hay 
    si existe X_BEARER_TOKEN (secreto del repositorio). Cuesta 0,005 dólares por publicación leída; ver TOPE_X.
 2. Las notas de prensa que copian sus comunicados. Una cifra solo se acepta si la nota la da junto con su hora y su
    lugar; las demás se dejan fuera.
+3. coer.json: lecturas copiadas a mano de las publicaciones del COER en Facebook. Facebook prohíbe leer sus páginas de forma
+   automática sin permiso escrito, así que este programa no lo hace; la página web muestra esas publicaciones con su visor oficial.
 Uso: python rio.py <rio.json anterior o inexistente> <salida> [todo]
 Con «todo» lee también RPP e Infobae, que son archivos más pesados. Solo usa la biblioteca estándar.
 """
@@ -29,6 +31,7 @@ EST = re.compile(r'(?:estaci[óo]n\s+)?(?:(?:en|puente|pte\.?|presa(?: derivador
 
 
 CUENTA, MX, TOPE_X = 'CoerPiuraRegion', 'COER en X', 300  # TOPE_X: publicaciones por día, como mucho 1,50 dólares
+MF, OF = 'COER en Facebook', ('COER en X', 'COER en Facebook')  # lo que publica el propio COER
 
 
 def baja(u, t=25, h=None):
@@ -218,7 +221,7 @@ def reporte(texto, pub, url):
     if H > 24 or not dt.timedelta(minutes=-15) <= pub - t <= dt.timedelta(hours=12):
         return []  # fecha u hora mal escritas, o un reporte viejo vuelto a publicar
     R = []
-    for l, n, v in re.findall(r'((?:puente|pte\.?|presa|r[ií]o)?[^\n:\d]*?(s[áa]nchez\s+cerro|ejidos|tambo\s?grande|chulucanas)[^\n:\d]*)[:\s]\s*([\d.,]*\d)\s*m\s?[³3]', texto, re.I):
+    for l, n, v in re.findall(r'((?:puente|pte\.?|presa|r[ií]o)?[^\n:\d]*?(s[áa]nchez\s+cerro|ejidos|tambo\s?grande|chulucanas)[^\n:\d]*)[:\s]\s*([\d.,]*\d)\s*m\s?[³3]', re.sub(r'(\d)\. (\d\s*m)', r'\1.\2', re.sub(r':\s*[-–]\s*(?=(?:Los\s+)?Ejidos)', ' ', texto)), texto and re.I):
         q = numero(v) or (float(v.replace(',', '.')) if re.fullmatch(r'\d{1,2}(?:[.,]\d{1,2})?', v) else None)
         if q is not None and 1 <= q <= 6000:
             n = n.lower()
@@ -246,6 +249,11 @@ def equis(x, clave, ahora):
         yield html.unescape((y.get('note_post') or {}).get('text') or y['text']), dt.datetime.fromisoformat(y['created_at'].replace('Z', '+00:00')).astimezone(LIMA), f'https://x.com/{CUENTA}/status/{i}'
 
 
+def a_mano():
+    for x in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'coer.json'), encoding='utf-8'))['l']:
+        yield {'t': int(dt.datetime.fromisoformat(x['t']).replace(tzinfo=LIMA).timestamp() * 1000), 'q': float(x['q']), 'l': x['l'], 'o': 'COER', 'u': 'https://www.facebook.com/coerpiura', 'm': MF}
+
+
 def evacua(titulo, pub, url, medio):
     t = re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', titulo))).strip()
     if re.search(r'evacu', t, re.I) and re.search(r'piura|castilla|catacaos|la arena|la uni[óo]n|cura mori|tall[áa]n', t, re.I) and not re.search(r'simulacro|clases|escolar', t, re.I):
@@ -262,7 +270,7 @@ def repetida(x, L):
     """La prensa a veces vuelve a publicar un comunicado con otra hora: el 31 de diciembre Andina dio a las 21:35 las tres cifras
     del reporte de las 9:00 como si fueran de las 21:00. Una cifra idéntica en el mismo lugar entre 3 y 36 horas después no se toma como nueva,
     salvo que la dé el propio COER en su cuenta."""
-    return x['m'] != MX and next((y for y in L if y['l'] == x['l'] and y['q'] == x['q'] and 3 * 36e5 <= x['t'] - y['t'] <= 36 * 36e5), None)
+    return x['m'] not in OF and next((y for y in L if y['l'] == x['l'] and y['q'] == x['q'] and 3 * 36e5 <= x['t'] - y['t'] <= 36 * 36e5), None)
 
 
 def junta(ant, nuevas, ahora):
@@ -271,7 +279,7 @@ def junta(ant, nuevas, ahora):
     for x in sorted(nuevas, key=lambda x: x['t']):
         k = (x['t'], x['l'])
         # lo que publica el propio COER manda sobre la copia de la prensa
-        if not ahora - 120 * 36e5 < x['t'] <= ahora + 3e5 or k in R and not (x['m'] == MX != R[k]['m']):
+        if not ahora - 120 * 36e5 < x['t'] <= ahora + 3e5 or k in R and not (x['m'] in OF and R[k]['m'] not in OF):
             continue
         c = min((y for y in R.values() if y is not R.get(k) and abs(y['t'] - x['t']) <= 8 * 36e5), key=lambda y: abs(y['t'] - x['t']), default=None)
         if c and not .5 <= x['q'] / c['q'] <= 2 and not any(y['u'] != x['u'] and y['t'] == x['t'] and y['q'] == x['q'] for y in nuevas):
@@ -334,6 +342,11 @@ def main(ent, sal, todo):
             print(f'{MX}: {x["e"]}', file=sys.stderr)
     if not bien:
         sys.exit(1)
+    try:
+        for y in a_mano():
+            (L if LUGAR.search(y['l']) else C).append(y)
+    except (OSError, ValueError, KeyError) as e:
+        print(f'coer.json: {type(e).__name__} {e}', file=sys.stderr)
     if A.get('ev'):
         E.append(A['ev'])
     E = sorted((e for e in E if ahora - 24 * 36e5 < e['t'] <= ahora + 3e5), key=lambda e: e['t'])

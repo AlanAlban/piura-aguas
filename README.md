@@ -129,3 +129,18 @@ clang --target=wasm32 -O3 -ffast-math -msimd128 -mbulk-memory -fno-builtin-memse
 ## Datos y atribución
 
 Relieve Copernicus GLO-30 (ESA). Edificios, calles y barrios de Overture Maps y OpenStreetMap (ODbL). Imágenes Sentinel-2 (Copernicus) y Esri World Imagery. Mapa con MapLibre GL JS (BSD-3-Clause).
+
+## Aviso automático cuando empieza a llover
+
+`src/aviso.js` revisa cada barrido nuevo del radar de la UDEP (se lee cada 2 minutos; se publica unos 5 minutos después de medirse).
+Empieza una lluvia con dos barridos seguidos de 0,5 mm/h o más en la media de la ciudad, o con uno de 2,5; termina tras 20 minutos por debajo de 0,3.
+Avisa una vez por lluvia, otra si pasa a fuerte y otra si pasa a extrema. El cartel sale siempre; el sonido y la notificación, si la persona
+toca la campana. Solo funciona con la página abierta: para avisar con la página cerrada haría falta un servicio de mensajes aparte.
+
+## Reportes del COER
+
+- Automático: notas de prensa que copian sus comunicados, también en forma de lista por estación, y su cuenta de X si existe `X_BEARER_TOKEN`.
+- `vigia/coer.json`: lecturas copiadas a mano de sus publicaciones en Facebook. Facebook prohíbe la lectura automática sin permiso escrito.
+- La pestaña Río muestra esas publicaciones con el visor oficial de Facebook.
+- Una cifra idéntica en el mismo lugar entre 3 y 36 horas después, si viene de la prensa, se descarta: el 31 de diciembre una nota
+  republicó a las 21:35 el reporte de las 9:00 como si fuera de las 21:00.
