@@ -24,6 +24,6 @@ const OBS=(()=>{const H=36e5,B='https://observatoriopiura.org/data/',ID={P:'2105
   // si el sitio no responde, se lee la misma copia en su repositorio de GitHub
   const G='https://raw.githubusercontent.com/LuisEduardoValverdeRamos/observatorio-rio-piura/main/data/';
   async function load(js,tx){const get=async b=>{const m=t=>new Date(t-5*H).toISOString().slice(0,7),n=Date.now(),ms=[...new Set([m(n-126*H),m(n)])],hi={};
-    const[d,dd]=await Promise.all([js(b+'latest.json'),js(b+'rain_days.json').catch(()=>null),...Object.keys(GC).flatMap(c=>ms.map(async q=>{try{hi[c]=[...(hi[c]||[]),...csv(await tx(`${b}history/${q}/${c}.csv`))]}catch{}}))]);return pack(d,dd,hi)};try{return await get(B)}catch(e){try{return{...await get(G),via:'GitHub'}}catch{throw e}}}
+    const[d,dd]=await Promise.all([js(b+'latest.json'),js(b+'rain_days.json').catch(()=>null),...Object.keys(GC).flatMap(c=>ms.map(async q=>{try{const L=csv(await tx(`${b}history/${q}/${c}.csv`));hi[c]=[...(hi[c]||[]),...L]}catch{}}))]);return pack(d,dd,hi)};try{return await get(B)}catch(e){try{return{...await get(G),via:'GitHub'}}catch{throw e}}}
   return{pack,load,csv,ID,GC}})();
 if(typeof module!=='undefined')module.exports=OBS;
