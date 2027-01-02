@@ -1,6 +1,6 @@
 // Observatorio Río Piura (observatoriopiura.org): republica cada hora las estaciones del Senamhi.
 // Datos CC BY 4.0, código MIT, lectura abierta (CORS). Aquí solo se empaqueta lo que usa el mapa.
-const OBS=(()=>{const H=36e5,B='https://observatoriopiura.org/data/',ID={P:'210503',T:'47E0522C',N:'47E0415A'};
+const OBS=(()=>{const H=36e5,DH=486,/* horas de historial: 20 días */B='https://observatoriopiura.org/data/',ID={P:'210503',T:'47E0522C',N:'47E0415A'};
   const T=s=>Date.parse(s.length<=16?s+':00-05:00':s),ok=(v,m)=>typeof v==='number'&&v>=0&&v<=m,tx=(s,n=60)=>String(s??'').slice(0,n);
   const GC={'105134':[-5.19323,-80.62098],'105112':[-5.17528,-80.61654],'105143':[-5.24619,-80.68425]};
   // historial horario de los pluviómetros de la ciudad (CSV): solo hora y milímetros
@@ -10,7 +10,7 @@ const OBS=(()=>{const H=36e5,B='https://observatoriopiura.org/data/',ID={P:'2105
     if(!o.s.P.length)throw Error('sin caudal en la ciudad');
     for(const r of d.rain_now||[]){if(!ok(-r.lat,5.7)||r.lat>-4.8||typeof r.lon!=='number')continue;
       if(r.zone==='ciudad'){const id=`P${r.lat.toFixed(4)}_${r.lon.toFixed(4)}`,day=[];for(const x of dd?.days||[]){const v=x.stations?.[id];if(ok(v,500))day.push([T(x.date+'T07:00'),v])}
-        const p=new Map(),c=Object.keys(GC).find(k=>Math.abs(GC[k][0]-r.lat)+Math.abs(GC[k][1]-r.lon)<.002);for(const a of hi[c]||[])if(a[0]>o.gen-126*H)p.set(a[0],a[1]);for(const a of r.series_24h||[])if(ok(a[1],250))p.set(T(a[0]),a[1]);
+        const p=new Map(),c=Object.keys(GC).find(k=>Math.abs(GC[k][0]-r.lat)+Math.abs(GC[k][1]-r.lon)<.002);for(const a of hi[c]||[])if(a[0]>o.gen-DH*H)p.set(a[0],a[1]);for(const a of r.series_24h||[])if(ok(a[1],250))p.set(T(a[0]),a[1]);
         o.g.push({n:tx(r.name),d:tx(r.district),la:r.lat,lo:r.lon,p:[...p].sort((a,b)=>a[0]-b[0]),day})}
       else if(ok(r.sum_24h_mm,700)&&r.basin==='Piura')o.up.push([tx(r.name),r.lat,r.lon,r.sum_24h_mm])}
     // todos los pluviómetros: n nombre, d distrito, h última hora, t su hora, s suma de 24 h (-1 si faltan más de 4 horas)
@@ -23,7 +23,7 @@ const OBS=(()=>{const H=36e5,B='https://observatoriopiura.org/data/',ID={P:'2105
     return o}
   // si el sitio no responde, se lee la misma copia en su repositorio de GitHub
   const G='https://raw.githubusercontent.com/LuisEduardoValverdeRamos/observatorio-rio-piura/main/data/';
-  async function load(js,tx){const get=async b=>{const m=t=>new Date(t-5*H).toISOString().slice(0,7),n=Date.now(),ms=[...new Set([m(n-126*H),m(n)])],hi={};
+  async function load(js,tx){const get=async b=>{const m=t=>new Date(t-5*H).toISOString().slice(0,7),n=Date.now(),ms=[...new Set([m(n-DH*H),m(n)])],hi={};
     const[d,dd]=await Promise.all([js(b+'latest.json'),js(b+'rain_days.json').catch(()=>null),...Object.keys(GC).flatMap(c=>ms.map(async q=>{try{const L=csv(await tx(`${b}history/${q}/${c}.csv`));hi[c]=[...(hi[c]||[]),...L]}catch{}}))]);return pack(d,dd,hi)};try{return await get(B)}catch(e){try{return{...await get(G),via:'GitHub'}}catch{throw e}}}
   return{pack,load,csv,ID,GC}})();
 if(typeof module!=='undefined')module.exports=OBS;

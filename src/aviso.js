@@ -4,7 +4,7 @@
    y termina tras 20 minutos con la media por debajo de 0,3. El radar se lee cada minuto y se publica unos 5 minutos después del barrido. */
 const AV_Z=['el norte','el centro','Veintiséis de Octubre','Castilla','el sur','Catacaos'],AV_V=20*6e4;
 function llEp(){const S=st.vr?.ser;if(!S)return null;let e=null,p=0,pt=0,u=0;
-  for(const x of S){const c=x[3][0]*rf,v=Math.max(c,Math.max(...x[2])*rf);if(c>=.3||v>=2.5)u=x[0];if(e&&x[0]-u>AV_V)e=null;
+  for(const x of S){const c=rV(x[3][0]),v=Math.max(c,rV(Math.max(...x[2])));if(c>=.3||v>=2.5)u=x[0];if(e&&x[0]-u>AV_V)e=null;
     if(!e&&(v>=2.5||c>=.5&&p>=.5&&x[0]-pt<15*6e4))e={t:p>=.5&&x[0]-pt<15*6e4?pt:x[0],k:0,f:0,v:0};
     if(e){const k=rk(v);if(k>=3&&k>e.k){e.k=k;e.f=x[0];e.v=v}e.u=u}p=c;pt=x[0]}
   return e&&now()-u<AV_V+10*6e4?e:null}

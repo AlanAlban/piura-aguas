@@ -1,7 +1,8 @@
 """Movimiento de las tormentas en el radar de la UDEP. Mantiene nubes.json, que usa el mapa para mostrarlas y proyectarlas 2 horas.
 
 nubes.json: "c" barridos recientes (uno cada 10 min durante 3 horas y el último), "m" campo de movimiento,
-"g" su promedio [km/h, hacia dónde en grados, km² con lluvia], "a" lluvia acumulada en 1, 3 y 24 horas.
+"g" su promedio [km/h, hacia dónde en grados, km² con lluvia], "a" lluvia acumulada en 1, 3 y 24 horas,
+corregida según la intensidad (suelo(); "k": 1 lo indica).
 "f" el último barrido en detalle (508 x 508 celdas de 0,0025°, ver detalle()).
 Cada malla tiene 127 x 127 celdas de 0,01°, un byte por celda: 20 veces la raíz de los mm/h; 255 = el radar no ve ahí.
 acum.json guarda las sumas por hora con que se calculan los acumulados.
@@ -148,6 +149,11 @@ def acumula(ac, BAR):
     return ac
 
 
+def suelo(v):
+    """mm/h del radar -> lluvia en el suelo, según la intensidad. La misma curva que rS en src/ui.js, medida con 380 pares hora a hora."""
+    return np.where(v < 31.6, .44 * np.maximum(v, 0) ** 1.35, 1.474 * v)
+
+
 def total(ac, t, h):
     """mm caídos en las h horas anteriores a t y desde cuándo hay datos continuos"""
     s, d, desde = np.zeros((NY, NX), np.float32), np.zeros((NY, NX), np.float32), t
@@ -157,7 +163,7 @@ def total(ac, t, h):
         if k:
             ini = e - 36e5 + (k[0][0] - 1 if k[0][0] > 12 else 0) * 6e4  # si la lectura empezó tarde, no se inventa lo anterior
             f = max(0, min(e, t) - max(ini, t - h * 36e5)) / 36e5  # parte de esa hora dentro del plazo
-            s += k[1] * f
+            s += suelo(k[1]) * f
             d += np.where(k[2] >= .5 * k[2].max(), f, 0)
             if not roto:
                 desde = max(ini, t - h * 36e5)
@@ -195,7 +201,7 @@ def calcula(ant, aca, BAR, im=None, marco=None, col=None):
     v = mmh(C[T])
     ve = C[T] != MUDO
     llu = float((v[ve] >= 1).sum() * KM * KM)
-    R = {'v': 1, 't': T, 'c': [[t, z(C[t])] for t in ts], 'm': None, 'g': None}
+    R = {'v': 1, 'k': 1, 't': T, 'c': [[t, z(C[t])] for t in ts], 'm': None, 'g': None}
     U = None
     if p and llu >= 25:
         U = flujo(p) * .8  # se queda algo corto a propósito: así falló menos

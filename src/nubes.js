@@ -12,7 +12,7 @@ const NUB=(()=>{const N=127,NN=N*N,W=-81.273,NO=-4.5358,F=508,MN=6e4,MM=[0,.32,2
   const campo=b=>{const v=new Float32Array(NN),q=new Float32Array(NN);for(let i=0;i<NN;i++)if(b[i]!==255){v[i]=mm(b[i]);q[i]=1}return{v,q}};
   async function set(j,un){if(!(j?.t>0)||!Array.isArray(j.c)||!j.c.length)throw Error('sin datos');if(d&&j.t<=d.t)return false;
     const c=await Promise.all(j.c.map(async([t,b])=>{const a=await bin(b,un);if(a.length!==NN)throw Error('no se pudo leer');return{t,...campo(a)}})),f=j.f?await bin(j.f,un):null,a=await Promise.all((j.a||[]).map(async([h,t,b])=>({h,t,b:await bin(b,un)})));
-    if(f&&f.length!==F*F)throw Error('no se pudo leer');d={t:j.t,c,f,a,m:Array.isArray(j.m)&&j.m[0]?.length===81?j.m:null,g:j.g};
+    if(f&&f.length!==F*F)throw Error('no se pudo leer');d={t:j.t,c,f,a,m:Array.isArray(j.m)&&j.m[0]?.length===81?j.m:null,g:j.g,k:j.k===1};
     // lo que hoy no se ve y sí se vio hace un rato (clases 16 y más) entra en la proyección con medio peso
     now={v:c.at(-1).v.slice(),q:c.at(-1).q.slice()};if(f)for(let r=0;r<N;r++)for(let k=0;k<N;k++){const i=r*N+k,b=f[(r*4+1)*F+k*4+1];if(!now.q[i]&&b>=16){now.v[i]=MM[b-16];now.q[i]=.5}}
     // movimiento en celdas por minuto, desde la malla gruesa de 9 x 9
@@ -43,7 +43,7 @@ const NUB=(()=>{const N=127,NN=N*N,W=-81.273,NO=-4.5358,F=508,MN=6e4,MM=[0,.32,2
   // en un punto: media de la celda y sus vecinas (unos 3 km); null si está fuera del alcance o no se ve
   function pt(la,lo,t){const e=cel(la,lo),c=e<0?null:en(t);if(!c)return null;let v=0,q=0;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const z=e+i*N+j,p=c.q[z]*(i||j?.5:1);v+=c.v[z]*p;q+=p}return q/5>(t>d.t?.03:.4)?{v:v/q,q:Math.min(1,q/5)}:null}
   // mm acumulados en un punto y desde cuándo hay lectura
-  function acu(la,lo,h){const a=d?.a.find(a=>a.h===h),e=cel(la,lo);if(!a||e<0)return null;let v=0,n=0;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const b=a.b[e+i*N+j];if(b!==255){v+=(b/12)**2;n++}}return n>3?{v:v/n,t:a.t}:null}
+  function acu(la,lo,h){const a=d?.a.find(a=>a.h===h),e=cel(la,lo);if(!a||e<0)return null;let v=0,n=0;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const b=a.b[e+i*N+j];if(b!==255){v+=(b/12)**2;n++}}return n>3?{v:v/n,t:a.t,k:d.k}:null}
   return{set,prep,en,pt,acu,cel,mueve:e=>d.m&&[dy[e]*66.6,dx[e]*66.4],N,F,W,NO,MM,FIN,get d(){return d},get t(){return d?.t||0},ok:n=>!!d&&n-d.t<25*MN,mov:()=>d?.g||null}})();
 
 const CLI=(()=>{const H=36e5;let d=null;

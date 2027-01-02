@@ -72,19 +72,25 @@ let t0sim=0;const T0=()=>mode==='sim'?t0sim:now()-48*H,T1=()=>mode==='sim'?t0sim
 const CO=[[-5.14,-80.69],[-5.14,-80.59],[-5.26,-80.69],[-5.26,-80.59]],UP=[['Tambogrande',-4.93,-80.34],['Chulucanas',-5.1,-80.16],['Morropón',-5.19,-79.97],['Santo Domingo',-5.03,-79.87],['Salitral',-5.34,-79.83],['Canchaque',-5.38,-79.6],['Huarmaca',-5.57,-79.52]];
 // Pluviómetros del Senamhi en la ciudad: hora a hora, y antes de eso el total diario (de 7 a 7) repartido
 let GR=null,gb=.5,rad=LS.get('rad',null),RN=[];
-function gauges(){const b=st.ob;GR={h:[],b,w:CO.map(c=>b.g.map(g=>1/((g.la-c[0])**2+(g.lo-c[1])**2+1e-4)))};const seen=LS.get('mm',{}),lim=now()-120*H;
+function gauges(){const b=st.ob;GR={h:[],b,w:CO.map(c=>b.g.map(g=>1/((g.la-c[0])**2+(g.lo-c[1])**2+1e-4)))};const seen=LS.get('mm',{}),lim=now()-480*H;
   b.g.forEach((g,i)=>{const m=new Map((seen[g.n]||[]).filter(a=>a[0]>lim));for(const a of g.p)m.set(a[0],a[1]);seen[g.n]=[...m];
     for(const[t,v]of g.day){const free=[];let s=0;for(let h=1;h<25;h++){const e=t+h*H;if(m.has(e))s+=m.get(e);else free.push(e)}for(const e of free)if(e<=g.p[0]?.[0])m.set(e,Math.max(0,v-s)/free.length)}GR.h[i]=m});LS.set('mm',seen);
   // cuánto exagera GOES frente a los pluviómetros en las horas en que hay ambos
   let a=0,z=0;for(const f of st.goes)for(let c=0;c<4;c++){const v=gaugeAt(c,f.t);if(v===v){a+=v;z+=Math.min(30,f.c[c])}}gb=z>2?clamp(a/z,.15,1):.5;
   // corrección del radar leído por el vigía, si está disponible
-  if(st.vr){let a=0,z=0;for(const r of st.vr.ser){b.g.forEach((g,i)=>{const q=GR.h[i].get(Math.ceil(r[0]/H)*H),j=[-5.19323,-5.17528,-5.24619].findIndex(y=>Math.abs(y-g.la)<.002);if(q!=null&&j>=0){a+=q;z+=r[2][j]}})}rfk=z>3;rf=rfk?clamp(a/z,.6,2.5):1}
+  if(st.vr){const M=new Map();for(const r of st.vr.ser){const e=Math.ceil(r[0]/H)*H,m=M.get(e)||[0,0,0,0];for(let j=0;j<3;j++)m[j]+=r[2][j];m[3]++;M.set(e,m)}
+    let a=0,z=0;for(const[e,m]of M)if(m[3]>9)b.g.forEach((g,i)=>{const q=GR.h[i].get(e),j=[-5.19323,-5.17528,-5.24619].findIndex(y=>Math.abs(y-g.la)<.002);if(q!=null&&j>=0){a+=q;z+=rS(m[j]/m[3])}});rfk=a+z>1;rf=clamp((a+6)/(z+6),.5,2)}
   RN=CO.map((_,c)=>seen1(c,now()))}
 function gaugeAt(c,t){const e=Math.ceil(t/H)*H;let s=0,w=0;for(let i=0;i<GR.h.length;i++){const v=GR.h[i].get(e);if(v!=null){s+=v*GR.w[c][i];w+=GR.w[c][i]}}return w?s/w:NaN}
 let rf=1,rfk=false,ya=false;
+/* Del radar a la lluvia en el suelo. El radar de la UDEP exagera la llovizna y se queda corto cuando llueve fuerte: comparado hora a hora con
+   once pluviómetros del Senamhi del 30 de diciembre de 2026 al 1 de enero de 2027 (380 pares), entre 0,1 y 3 mm/h cayó 0,4 veces lo que marcaba,
+   entre 3 y 20, lo mismo o poco menos, y desde 20, 1,57 (solo 4 pares, de una misma tormenta). rS corrige según la intensidad; por encima de 31,6 mm/h el factor ya no crece. Encima va rf: lo que
+   midieron los pluviómetros de la ciudad en las últimas 8 horas frente a eso mismo. rf vale en la ciudad y se apaga entre 18 y 30 km. */
+const rS=v=>!(v>0)?0:v<31.6?.44*v**1.35:1.474*v,rV=(v,la)=>rS(v)*(la===undefined?rf:1+(rf-1)*la);
 // lo medido o visto a la hora t: pluviómetro, radar, lectura manual y satélite, en ese orden
 function seen1(c,t){const v=gaugeAt(c,t);if(v===v)return v;
-  if(st.vr){const f=near1(st.vr.ser,t,r=>r[0]);if(Math.abs(f[0]-t)<12e5)return(f[1][c]+f[3][0])/2*rf}
+  if(st.vr){const f=near1(st.vr.ser,t,r=>r[0]);if(Math.abs(f[0]-t)<12e5)return rV((f[1][c]+f[3][0])/2)}
   if(rad&&t>rad.t-18e5&&t<rad.t+36e5)return rad.r;
   // tras la última lectura (hasta 95 min) se mantiene lo medido, y el satélite dice si la nube creció o se apagó
   let u=NaN,te=0;for(let k=1;k<3&&u!==u;k++){te=Math.ceil((t-k*H)/H)*H;u=t-te<95*6e4?gaugeAt(c,te):NaN}
@@ -112,21 +118,29 @@ const GN={r:19,c:18,la:-5.1108,lo:-80.718,d:.01},NG=GN.r*GN.c,Gc=[...Array(NG)].
 let hF=new Map(),FN=null;
 // lluvia de la hora que termina en e, celda por celda; null si no se midió
 function horaF(e){if(hF.has(e))return hF.get(e);const g=st.ob.g.map((g,i)=>[g.la,g.lo,GR.h[i].get(e)]).filter(x=>x[2]!=null),R=st.vr?.H?.get(e);let F=null;
-  if(R&&(g.length||now()-e<0||R.n>5)){const q=g.map(x=>gat(R.g,bil(x[0],x[1]))),a=g.reduce((s,x)=>s+x[2],0),z=q.reduce((s,v)=>s+v,0);
-    if(!g.length)F=R.g.map(v=>v*rf);else if(!(z<.3*g.length&&a>g.length)){const k=clamp((a+1)/(z+1),.3,3),l=g.map((x,i)=>Math.log(clamp((x[2]+1)/(k*q[i]+1),.4,2.5)));
-      F=R.g.map((v,c)=>{let s=0,w=400;for(let i=0;i<g.length;i++){const p=1/((g[i][0]-Gc[c][0])**2+(g[i][1]-Gc[c][1])**2+4e-5);s+=p*l[i];w+=p}return v*k*Math.exp(s/w)})}}
+  if(R&&(g.length||now()-e<0||R.n>5)){const Q=R.g.map(v=>rS(v)),q=g.map(x=>gat(Q,bil(x[0],x[1]))),a=g.reduce((s,x)=>s+x[2],0),z=q.reduce((s,v)=>s+v,0);
+    if(!g.length)F=Q.map(v=>v*rf);else if(!(z<.3*g.length&&a>g.length)){const k=clamp((a+1)/(z+1),.3,3),l=g.map((x,i)=>Math.log(clamp((x[2]+1)/(k*q[i]+1),.4,2.5)));
+      F=Q.map((v,c)=>{let s=0,w=400;for(let i=0;i<g.length;i++){const p=1/((g[i][0]-Gc[c][0])**2+(g[i][1]-Gc[c][1])**2+4e-5);s+=p*l[i];w+=p}return v*k*Math.exp(s/w)})}}
   if(!F&&g.length)F=Float32Array.from(Gc,c=>{let s=0,w=0;for(const x of g){const p=1/((x[0]-c[0])**2+(x[1]-c[1])**2+1e-4);s+=p*x[2];w+=p}return s/w});
   hF.set(e,F);return F}
-let SS=null;const STEP=6e5;
-// en el noroeste el agua tarda el doble en irse: imágenes del 26 y 28 de diciembre de 2026
+let SS=null;const STEP=6e5,HA=480;
+/* Cuánto tarda el agua en irse. La mitad en 24 horas: con bombas, Ignacio Merino pasó de más de 1,5 m el 27 de noviembre a más de 1 m el 29 y medio metro el 30.
+   En el noroeste, el doble: imágenes del 26 y 28 de diciembre de 2026 */
 const DL=Gc.map(([la,lo])=>1-.5*clamp((2200-Math.hypot(la+5.161,lo+80.663)*111e3)/900,0,1));
-function calcS(){gauges();hF=new Map();const sm=mode==='sim',a=sm?t0sim:now()-120*H,n=Math.ceil((T1()-a)/STEP)+1,k=Math.LN2/set.hl/6,nw=now(),s=new Float32Array(n*NG),V=new Float32Array(NG),kc=DL.map(q=>k*q),vr=st.vr&&nw-st.vr.t<25*6e4?st.vr:null;
+/* Una parte no se va con las bombas: el 22 de diciembre, tras cuatro días casi sin lluvia, Ignacio Merino, El Chilcal y Cinco Esquinas seguían anegados, y el 3, los
+   alrededores de Avifap. En las zonas con reportes, el 10 % de la lluvia se queda con vida media de 10 días. Con 14 alturas y fechas de prensa, el error medio baja de
+   21 a 16 cm y el modelo marca agua en los 5 casos en que persistía, no en 2. En el noroeste no se aplica: su vaciado ya se midió entero */
+const PH=Gc.map(([la,lo],c)=>.1*clamp((DL[c]-.5)*2,0,1)*Math.max(0,...D.basins.filter(b=>b.r26).map(b=>clamp((1300-Math.hypot(la-b.lat,(lo-b.lon)*.996)*111e3)/600,0,1))));
+function calcS(){gauges();hF=new Map();const sm=mode==='sim',a=sm?t0sim:now()-120*H,n=Math.ceil((T1()-a)/STEP)+1,k=Math.LN2/set.hl/6,nw=now(),s=new Float32Array(n*NG),V=new Float32Array(NG),W=new Float32Array(NG),kw=Math.LN2/1440,kc=DL.map(q=>k*q),vr=st.vr&&nw-st.vr.t<25*6e4?st.vr:null;
   // lluvia de ahora en cada celda: último barrido, o lo que quede de la última hora medida
-  FN=null;if(!sm&&!man){if(vr?.U)FN=vr.U.map(v=>v*rf);else if(RN.every(v=>v>=0)){const m=RN.reduce((a,b)=>a+b,0)/4,L=horaF(Math.ceil(nw/H)*H-H)||horaF(Math.ceil(nw/H)*H-2*H),lm=L?L.reduce((a,b)=>a+b,0)/NG:0;FN=lm>.2?L.map(v=>v/lm*m):Float32Array.from(K4,w=>w[0]*RN[0]+w[1]*RN[1]+w[2]*RN[2]+w[3]*RN[3])}}
-  for(let i=0;i<n;i++){const o=i*NG;for(let c=0;c<NG;c++)s[o+c]=V[c];const t=a+i*STEP+1,past=t<=nw,mn=man&&t>man.t-man.h*H&&t<=man.t;let F=null;
+  FN=null;if(!sm&&!man){if(vr?.U)FN=vr.U.map(v=>rV(v));else if(RN.every(v=>v>=0)){const m=RN.reduce((a,b)=>a+b,0)/4,L=horaF(Math.ceil(nw/H)*H-H)||horaF(Math.ceil(nw/H)*H-2*H),lm=L?L.reduce((a,b)=>a+b,0)/NG:0;FN=lm>.2?L.map(v=>v/lm*m):Float32Array.from(K4,w=>w[0]*RN[0]+w[1]*RN[1]+w[2]*RN[2]+w[3]*RN[3])}}
+  // los días anteriores, hora por hora: cuentan para lo que tarda en irse
+  if(!sm)for(let e=Math.ceil(a/H)*H-HA*H+120*H;e<=a;e+=H){const F=horaF(e);for(let c=0;c<NG;c++){const f=F?F[c]:0;V[c]=V[c]*Math.exp(-6*kc[c])+f*(1-PH[c]);W[c]=W[c]*Math.exp(-6*kw)+f*PH[c]}}
+  const pon=(c,v)=>{V[c]+=v*(1-PH[c])-V[c]*kc[c];W[c]+=v*PH[c]-W[c]*kw};
+  for(let i=0;i<n;i++){const o=i*NG;for(let c=0;c<NG;c++)s[o+c]=V[c]+W[c];const t=a+i*STEP+1,past=t<=nw,mn=man&&t>man.t-man.h*H&&t<=man.t;let F=null;
     if(!sm&&!mn){if(past){const e=Math.ceil(t/H)*H;F=e<=nw||st.vr&&t<st.vr.t+12e5?horaF(e):null;if(!F&&FN&&nw-t<H)F=FN}else F=futF(t)}
-    if(F)for(let c=0;c<NG;c++)V[c]+=F[c]/6-V[c]*kc[c];
-    else{const r=[0,1,2,3].map(c=>rainAt(c,t)),w=past||sm||!FN?0:t<nw+H?.8:t<nw+2*H?.3:0;for(let c=0;c<NG;c++){const q=K4[c];let v=r[0]*q[0]+r[1]*q[1]+r[2]*q[2]+r[3]*q[3];if(w)v+=w*(FN[c]-(RN[0]*q[0]+RN[1]*q[1]+RN[2]*q[2]+RN[3]*q[3]||0));V[c]+=Math.max(0,v)/6-V[c]*kc[c]}}}
+    if(F)for(let c=0;c<NG;c++)pon(c,F[c]/6);
+    else{const r=[0,1,2,3].map(c=>rainAt(c,t)),w=past||sm||!FN?0:t<nw+H?.8:t<nw+2*H?.3:0;for(let c=0;c<NG;c++){const q=K4[c];let v=r[0]*q[0]+r[1]*q[1]+r[2]*q[2]+r[3]*q[3];if(w)v+=w*(FN[c]-(RN[0]*q[0]+RN[1]*q[1]+RN[2]*q[2]+RN[3]*q[3]||0));pon(c,Math.max(0,v)/6)}}}
   SS={a,n,s}}
 const SG=new Float32Array(NG);let sgT=NaN,sgS=null;
 // milímetros acumulados sin drenar a la hora t, en toda la cuadrícula y en un punto
@@ -351,10 +365,10 @@ const RC=[['Sin lluvia','#7d9098'],['Ligera','#5db0ee'],['Moderada','#f2c200'],[
 const chip=v=>`<em class="chip k${rk(v)}">${RC[rk(v)][0]}</em>`;
 // lluvia sobre la ciudad a la hora t, con la misma medida que la tarjeta de arriba
 const CIP=[[0,0],[.026,0],[-.026,0],[0,.026],[0,-.026],[.018,.018],[.018,-.018],[-.018,.018],[-.018,-.018]].map(([a,b])=>[-5.195+a,-80.632+b]);
-function rCity(t){if(mode==='live'&&!man){const n=now(),r=Math.abs(t-n)<4e5&&nowRain();if(r)return r.v;if(t<=n&&GR&&st.vr&&!(gaugeAt(0,t)>=0)){const f=near1(st.vr.ser,t,r=>r[0]);if(Math.abs(f[0]-t)<12e5)return f[3][0]*rf}if(t>n){let s=0,k=0;for(const p of CIP){const x=llu(p[0],p[1],t);if(x){s+=x.v;k++}}if(k===CIP.length)return s/k}}return(rainAt(0,t)+rainAt(1,t)+rainAt(2,t)+rainAt(3,t))/4}
+function rCity(t){if(mode==='live'&&!man){const n=now(),r=Math.abs(t-n)<4e5&&nowRain();if(r)return r.v;if(t<=n&&GR&&st.vr&&!(gaugeAt(0,t)>=0)){const f=near1(st.vr.ser,t,r=>r[0]);if(Math.abs(f[0]-t)<12e5)return rV(f[3][0])}if(t>n){let s=0,k=0;for(const p of CIP){const x=llu(p[0],p[1],t);if(x){s+=x.v;k++}}if(k===CIP.length)return s/k}}return(rainAt(0,t)+rainAt(1,t)+rainAt(2,t)+rainAt(3,t))/4}
 function nowRain(){const n=now(),G=st.ob.g.map(g=>[g.n,g.p.at(-1)]).filter(x=>x[1]&&n-x[1][0]<95*6e4),te=Math.max(0,...G.map(x=>x[1][0])),L=G.filter(x=>x[1][0]===te).map(x=>[x[1][1],x[0]]).sort((a,b)=>b[0]-a[0]),gl=st.goes.at(-1),ip=gl&&n-gl.t<45*6e4?gl.c.reduce((a,b)=>a+Math.min(30,b),0)/4:null,vr=st.vr&&n-st.vr.t<25*6e4?st.vr.ser.at(-1):null;
   if(man&&n-man.t<36e5)return{v:man.mm/man.h,t:man.t,s:`Tu medición: ${man.mm} mm en ${man.h} h.`};
-  if(vr&&vr[0]>te-15*6e4)return{v:vr[3][0]*rf,t:vr[0],s:`Radar de la UDEP a las ${hm(vr[0])}, ${rfk?'ajustado':'sin ajustar'} con los pluviómetros.`};
+  if(vr&&vr[0]>te-15*6e4)return{v:rV(vr[3][0]),t:vr[0],s:`Radar de la UDEP a las ${hm(vr[0])}, ${rfk?'ajustado':'sin ajustar'} con los pluviómetros.`};
   if(rad&&n-rad.t<36e5&&rad.t>te)return{v:rad.r,t:rad.t,s:`Lo que anotaste del radar a las ${hm(rad.t)}.`};
   if(L.length){const v=L.reduce((s,x)=>s+x[0],0)/L.length;let x='';if(ip!=null&&gl.t>te+5*6e4){const k=gk(gl.t,te);if(k!==null&&L[0][0]>=.1)x=` A las ${hm(gl.t)} el satélite ve la nube ${k>1?'más activa':k<1?'más débil':'igual de activa'}.`}
     return{v,t:te,s:`Medido por el Senamhi de ${hm(te-H)} a ${hm(te)}: ${L.map(x=>`${m1(x[0])} en ${esc(x[1])}`).join(', ')}.${x}`}}
