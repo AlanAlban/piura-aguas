@@ -85,5 +85,29 @@ for n, x, e in meses:
 if len(M) > 14:
     mal += 1
     print('MAL: la memoria crece de más,', len(M))
-print(len(CASOS) * 2 + 8 + len(meses) + 1, 'pruebas,', mal, 'mal')
+# zonas de la ciudad con agua
+import zonas as Zo
+Z, T1 = Zo.Zonas(R), 1798806668  # 1 de enero de 2027
+ZC = [
+    ('Las urbanizaciones Ignacio Merino, 28 de Julio y Cosío del Pomar permanecían con acumulación de agua.', {'Ignacio Merino': None, '28 de Julio': None, 'Cossío del Pomar': None}),
+    ('Familias del asentamiento humano 4 de Octubre siguen inundadas.', {'4 de Octubre': None}),
+    ('En la urbanización Ignacio Merino el agua supera el metro y medio de altura.', {'Ignacio Merino': 1.5}),
+    ('En El Chilcal el agua llega a 80 centímetros dentro de las casas.', {'El Chilcal': .8}),
+    ('El 26 de noviembre se inundó la urbanización Ignacio Merino.', {}),
+    ('La estación Miraflores registró 106,6 milímetros de agua acumulada.', {}),
+    ('Vecinos de El Chilcal quedarían expuestos a inundaciones.', {}),
+    ('Ignacio Merino podría inundarse si llueve más de 60 milímetros.', {}),
+    ('¿Por qué se inunda Ignacio Merino?', {}),
+    ('La urbanización Santa Rosa, en Castilla, está inundada desde hace cinco días.', {'Santa Rosa (Castilla)': None}),
+]
+for f, e in ZC:
+    x = {z['n']: z.get('v') for z in Zo.lee({'m': 'El Tiempo', 't': T1, 'h': 'Piura: lluvias', 'u': 'https://eltiempo.pe/x', 'p': [f]}, Z, A.frases, A.llano, A.OTRAS, A.VIEJO)}
+    if x != e:
+        mal += 1
+        print('MAL', f, 'salió', x, 'se esperaba', e)
+barco = A.lee_nota({'m': 'Ministerio de Defensa', 't': T1, 'h': 'Marina evacuó a 78 personas en Piura', 'u': 'https://www.gob.pe/x', 'p': ['La patrullera Río Locumba trasladó a personas varadas por la interrupción de la carretera Panamericana Norte en Talara.']}, base, lug)
+if any('locumba' in m['i'] for m in barco):
+    mal += 1
+    print('MAL: tomó un barco por un río')
+print(len(CASOS) * 2 + 8 + len(meses) + 1 + len(ZC) + 1, 'pruebas,', mal, 'mal')
 sys.exit(bool(mal))

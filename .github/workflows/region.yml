@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['region/leer.py', 'region/avisos.py', 'region/clima.py', 'region/region.json', 'region/reportes.json', 'puentes.json', '.github/workflows/region.yml']
+    paths: ['region/leer.py', 'region/avisos.py', 'region/zonas.py', 'region/zonas.json', 'region/clima.py', 'region/region.json', 'region/reportes.json', 'puentes.json', '.github/workflows/region.yml']
   schedule:
     - cron: '11,41 * * * *'
 permissions:

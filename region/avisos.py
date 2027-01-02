@@ -12,6 +12,8 @@ reportes.json es la lista de partida, revisada a mano; lo leído aquí la actual
 """
 import concurrent.futures, datetime as dt, email.utils, html, json, math, pathlib, re, sys, time, unicodedata, urllib.parse, urllib.request
 
+import zonas
+
 UA = {'User-Agent': 'Mozilla/5.0 (compatible; piura-aguas/1.0)'}
 LIMA = dt.timezone(dt.timedelta(hours=-5))
 DIA = 86400
@@ -255,6 +257,8 @@ def lee_nota(o, base, lug):
                         continue
                     for x in re.finditer(r, s):
                         n = re.sub(r'\s+', ' ', x[1]).strip()
+                        if re.search(r'(?:patrullera|buque|b\.?a\.?p\.?|naves?|lancha|motonave|barco|fragata|corbeta)\s+["“«]?$', llano(s[max(0, x.start() - 20):x.start()])):
+                            continue  # «patrullera Río Locumba» es un barco
                         if llano(n) in GENERICO or len(n) < 4 or OTRAS.search(llano(n)) or tipo == 'puente' and (not objeto(l, re.escape(llano(n))) or any(re.search(z, 'puente ' + llano(n)) for z in CIUDAD.values())):
                             continue
                         if tipo in ('quebrada', 'río') and any(b.get('b') and b['k'] != 'rio' and re.search(b['b'], f'{tipo} {llano(n)}') for b in base):
@@ -509,7 +513,7 @@ def main():
     pj = json.loads((AQUI.parent / 'puentes.json').read_text(encoding='utf-8'))
     rep['puentes'], rep['pr'] = pj['puentes'], pj['revisado']
     base = rep['r'] = [{**b, 'i': 'b-' + re.sub(r'\W+', '-', llano(b['n']))} for b in rep['r']]
-    lug = Lugares(AQUI)
+    lug, ZN = Lugares(AQUI), zonas.Zonas(AQUI)
     try:
         A = {f: json.loads((SAL / f).read_text(encoding='utf-8')) for f in ('avisos0.json', 'avisos.json')}
         A = {**A['avisos0.json'], **A['avisos.json']}
@@ -539,7 +543,7 @@ def main():
         except (OSError, ValueError, KeyError):
             pass
         # se leen una sola vez: las que faltan, primero las nuevas, con un tope por vuelta
-        ya, ver = dict(A.get('n') or {}), 'avisos-1'
+        ya, ver = dict(A.get('n') or {}), 'avisos-2'
         if A.get('ver') != ver:
             ya = {}
         L = list({o['u']: o for o in L if ahora - 5 * DIA < o['t'] < ahora + 1800 and re.match(HOST, o['u']) and o['h']}.values())
@@ -558,8 +562,13 @@ def main():
                 mal.append(f"{o['m']}, nota: {type(e).__name__}")
     # si cambia «ver» se vuelven a leer los últimos 5 días; lo anterior se conserva
     M, C = [m for m in A.get('m') or [] if A.get('ver') == ver or m['t'] < ahora - 5 * DIA], {c['c']: c for c in (A.get('com') or [])}
+    zi = {z['n']: z for z in A.get('zi') or []}
     for o in sorted(listas, key=lambda o: o['t']):
         ya[o['u']] = int(o['t'])
+        try:
+            zi = zonas.une(zi, zonas.lee(o, ZN, frases, llano, OTRAS, VIEJO), ahora)
+        except Exception as e:
+            mal.append(f"zonas, {o['m']}: {type(e).__name__}")
         M += lee_nota(o, base, lug)
         if (c := comunicado(o, lug)) and (c['c'] not in C or c['p'] < C[c['c']]['p']):
             C[c['c']] = c
@@ -567,7 +576,8 @@ def main():
     M = resume(M, ahora)
     r, pu = junta(rep, M, ahora)
     ofi = sorted(([int(o['t']), o['h'][:160], o['u'], o['m']] for o in L if o['m'] in OFICIAL and ahora - 2 * DIA < o['t'] and TITULO.search(llano(o['h'])) and re.search(r'puente|\bvias?\b|transito|carril|pase|carretera|rio|caudal|lluvia|evacu|quebrada|emergencia', llano(o['h']))), reverse=True)
-    sal = {'v': 1, 't': int(ahora), 'rev': rep['rev'], 'f': F, 'mal': mal, 'r': r, 'pu': pu, 'com': sorted(C.values(), key=lambda c: -c['c'])[:12], 'tit': ofi[:8]}
+    sal = {'v': 1, 't': int(ahora), 'rev': rep['rev'], 'f': F, 'mal': mal, 'r': r, 'pu': pu, 'com': sorted(C.values(), key=lambda c: -c['c'])[:12], 'tit': ofi[:8],
+           'zi': sorted(({**z, 'q': corta(z['q'])} for z in zonas.une(zi, [], ahora).values()), key=lambda z: -z['t'])}
     if len(mal) >= len(fuentes) and A.get('r'):
         print('ninguna fuente respondió; se conserva lo anterior', mal)
         sys.exit(3)
