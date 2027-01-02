@@ -150,8 +150,9 @@ def acumula(ac, BAR):
 
 
 def suelo(v):
-    """mm/h del radar -> lluvia en el suelo, según la intensidad. La misma curva que rS en src/ui.js, medida con 380 pares hora a hora."""
-    return np.where(v < 31.6, .44 * np.maximum(v, 0) ** 1.35, 1.474 * v)
+    """mm/h del radar -> lluvia en el suelo, según la intensidad. La misma curva que rS en src/ui.js: solo baja la llovizna, nunca sube lo que marca el radar."""
+    v = np.maximum(v, 0)
+    return np.minimum(v, .44 * v ** 1.35)
 
 
 def total(ac, t, h):
